@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "device": "TESLA 55S906BUS / 9K53G / 55G7A / Android 10 API 29",
+  "mode": "reversible_package_disable_policy",
+  "invariants": [
+    "All packages in this policy remain physically present in system/product; do not delete APKs, oat/vdex files, privapp permissions, overlays or package directories.",
+    "Do not execute package-state changes in an offline firmware build. Apply only as a separate, explicit post-boot ADB maintenance step after device identity and API level checks.",
+    "Never disable backup transports listed under keep_enabled.",
+    "SpeedChannels may be disabled only after Live TV, tuner scan, channel list, EPG, playback and cold boot tests pass.",
+    "Partner Setup and One Time Initializer may be disabled only after initial setup, Google account setup, network setup and reboot have completed successfully.",
+    "No boot-time service, init rc, OTA script or provisioning hook is added to disable these packages automatically."
+  ],
+  "keep_enabled": [
+    {
+      "package": "com.android.localtransport",
+      "name": "Local Backup Transport",
+      "reason": "Keep Android local backup transport available."
+    },
+    {
+      "package": "com.android.sharedstoragebackup",
+      "name": "Shared Storage Backup",
+      "reason": "Keep shared-storage backup/restore support available."
+    }
+  ],
+  "disable_reversibly": [
+    {
+      "package": "com.google.android.tts",
+      "name": "Google Text-to-Speech",
+      "stage": "after_boot_validation"
+    },
+    {
+      "package": "com.google.android.marvin.talkback",
+      "name": "TalkBack",
+      "stage": "after_boot_validation"
+    },
+    {
+      "package": "android.autoinstalls.config.SW",
+      "name": "Partner Auto Install",
+      "stage": "after_initial_setup"
+    },
+    {
+      "package": "com.google.android.katniss",
+      "name": "Katniss / Google TV Voice Search",
+      "stage": "after_boot_validation",
+      "note": "APK remains installed; voice search becomes unavailable while disabled."
+    }
+  ],
+  "disable_after_tests": [
+    {
+      "package": "com.smartdevice.speedchannels",
+      "name": "SpeedChannels",
+      "stage": "only_after_live_tv_validation",
+      "required_tests": [
+        "Live TV launch",
+        "tuner/channel scan",
+        "channel list",
+        "EPG",
+        "live playback",
+        "cold boot"
+      ]
+    },
+    {
+      "package": "com.google.android.partnersetup",
+      "name": "Google Partner Setup",
+      "stage": "only_after_initial_setup",
+      "required_tests": [
+        "initial setup complete",
+        "Google account setup complete if used",
+        "network setup complete",
+        "reboot and verify"
+      ]
+    },
+    {
+      "package": "com.google.android.onetimeinitializer",
+      "name": "Google One Time Initializer",
+      "stage": "only_after_initial_setup",
+      "required_tests": [
+        "initial setup complete",
+        "Google account setup complete if used",
+        "network setup complete",
+        "reboot and verify"
+      ]
+    }
+  ],
+  "apply_safety": {
+    "default": "audit_only",
+    "command": "pm disable-user --user 0 <package>",
+    "rollback": "pm enable <package>",
+    "do_not_run_as_firmware_install_step": true,
+    "require_readback": true,
+    "require_single_device_serial": true,
+    "require_android_api_29": true
+  }
+}
