@@ -15,7 +15,8 @@ TESLA logo → штатная заставка Android TV → **CleanYourTV (com
 
 - reduced_motion=true, animations=true: upstream ограничивает перемещение фокуса 90 мс / пятью кадрами, убирает bounce/entrance и ненужное затухание; это сохраняет плавную навигацию без тяжёлых эффектов.
 - advanced_effects=false: выключает tile lift/zoom и сложные эффекты.
-- wallpaper=false, ambient_glow=false: нет фоновых изображений, ротации обоев и glow layers.
+- wallpaper=false, ambient_glow=false, app_glow=false, clock_glow=false, clock_wallpaper=false: нет фоновых изображений, ротации обоев и цветных glow layers.
+- dock_band=false, fade_rows=false, glass_style=rim: нет полупрозрачной Dock-полосы и дополнительного hardware layer для fade rows; фокус обозначается тонким контуром.
 - show_stats=false: нет постоянного обновления строки CPU/RAM/storage на HOME.
 - dock_row=false, columns=6, always_show_names=true: единая сетка по эталонному экрану.
 - Inputs использует com.smartdevice.livetv; системные TV input/HDMI компоненты сохраняются.
