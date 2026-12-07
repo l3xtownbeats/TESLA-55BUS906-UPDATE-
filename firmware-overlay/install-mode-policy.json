@@ -77,7 +77,8 @@
     "erase MBOOT or MBOOTBAK",
     "replace vbmeta without an OEM-approved signed chain",
     "erase factory or calibration partitions",
-    "bypass Secure Boot, AVB, rollback protection or update verifier"
+    "bypass Secure Boot, AVB, rollback protection or update verifier",
+    "bypass AVB"
   ],
   "release_gates": {
     "exact_hardware_identity": false,
