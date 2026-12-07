@@ -442,17 +442,28 @@ jobs:
               echo "=== $BASE directory usage (largest top-level directories) ==="
               du -x -h -d 2 "$MNT" 2>/dev/null | sort -h | tail -n 80
               echo
-              echo "=== $BASE APK inventory (package, bytes, sha256, path) ==="
+              echo "=== $BASE APK inventory (bytes, package, label, versionCode, sha256, partition, path) ==="
             } | tee -a "$REPORT"
 
             while IFS= read -r -d '' APK; do
-              PKG="$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
-              [[ -n "$PKG" ]] || continue
+              # APK metadata is best-effort: resource-only or malformed overlay APKs
+              # must be recorded by bytes/hash/path rather than abort the whole scan.
+              BADGING="$(aapt dump badging "$APK" 2>/dev/null || true)"
+              PKG="$(printf '%s\n' "$BADGING" | awk -F"'" '/^package: name=/{print $2; exit}')"
+              LABEL="$(printf '%s\n' "$BADGING" | awk -F"'" '/^application-label:/{print $2; exit}')"
+              VERSION_CODE="$(printf '%s\n' "$BADGING" | awk -F"'" '/^package: name=/{if (match($0,/versionCode=[0-9]+/)) {v=substr($0,RSTART+12,RLENGTH-12); print v; exit}}')"
+              if [[ -z "$PKG" ]]; then
+                PKG="(badging-unavailable)"
+                LABEL="(label-unavailable)"
+                echo "AAPT_BADGING_UNAVAILABLE: $APK" | tee -a "$REPORT"
+              fi
+              [[ -n "$LABEL" ]] || LABEL="(no-label)"
+              [[ -n "$VERSION_CODE" ]] || VERSION_CODE="-"
               SIZE="$(stat -c '%s' "$APK")"
               HASH="$(sha256sum "$APK" | awk '{print $1}')"
               REL="$(realpath --relative-to="$MNT" "$APK")"
-              printf '%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$PKG" "$HASH" "$BASE" "$REL" >> "$WORK/report/APK_PACKAGE_INVENTORY.txt"
-              printf '%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$PKG" "$HASH" "$BASE" "$REL" | tee -a "$REPORT"
+              printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$PKG" "$LABEL" "$VERSION_CODE" "$HASH" "$BASE" "$REL" >> "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+              printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$PKG" "$LABEL" "$VERSION_CODE" "$HASH" "$BASE" "$REL" | tee -a "$REPORT"
             done < <(find "$MNT" -type f -iname '*.apk' -print0)
 
             if (( MOUNTED == 1 )); then
@@ -470,7 +481,7 @@ jobs:
 
           {
             echo
-            echo "=== Top 50 APKs by installed file size ==="
+            echo "=== Top 50 APKs by installed file size (bytes, package, label, versionCode, sha256, partition, path) ==="
             head -n 50 "$WORK/report/APK_PACKAGE_INVENTORY.txt"
           } | tee -a "$REPORT"
 
