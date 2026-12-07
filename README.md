@@ -8,6 +8,7 @@
 
 - Профиль TESLA S906 Lite на русском: TESLA_S906_LITE_PROFILE_RU.md — целевой состав, удаления/отключения, безопасные зависимости и измерения.
 - Отчёт фактического аудита: firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md — проверка 37 RAR-томов, извлечение MStar container и logical partitions, обнаруженный состав HOME/TV.
+- Матрица очистки APK: firmware-overlay/APK_CLEANUP_MATRIX_RU.md — заводские Package ID и точные пути, цели удаления, reversible disable, hold-пакеты и protected keep-list.
 - Workflow аудита прошивки: .github/workflows/firmware-audit.yml — проверка архива, извлечение, APK inventory и read-only AVB inspection.
 - Workflow главного экрана: .github/workflows/home-layout-pack.yml — сборка официального CleanYourTV upstream APK, проверка темы и создание Windows provisioning ZIP.
 - Официальный CleanYourTV: https://github.com/Gathin23/cleanyourtv — исходный Android TV Home launcher, используется без сторонней замены.
@@ -38,6 +39,12 @@ Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permiss
 - MediaTek MT9602 / MStar M7332
 - Android 10, 32-bit userspace, 4 × Cortex-A53, Mali-G52, 2 GB RAM, 16 GB eMMC-class storage
 - 4K panel, 60 Hz
+
+## Предварительная оценка места в system
+
+В повторном read-only аудите run `47885858264` системная ext filesystem смонтировалась, `e2fsck -fn` прошёл все пять проверок без ошибок. В `system.img` размером 1,766,825,984 bytes занято 423,236 из 424,528 блоков; свободно только 1,292 блока (~5.05 MiB, 0.30%). В отчёте directory usage крупнейшие каталоги: `system/product` — 671 MiB, `system/app` — 447 MiB, `system/lib` — 141 MiB, `system/framework` — 127 MiB, `system/apex` — 85 MiB, `system/fonts` и `system/priv-app` — по 73 MiB. Это подтверждает, что есть смысл чистить реальные APK/ресурсы, но не означает, что весь объём этих каталогов — мусор.
+
+Исторический полный inventory run #21 зафиксировал 104 APK + 9 overlay APK и 112 уникальных Package ID; он содержит пути, но не размеры отдельных APK. В run #28 сборка inventory оборвалась на одном `aapt dump badging` с ошибкой строгого `pipefail`; filesystem и directory usage при этом были успешно проверены. В run #30 добавлена обработка malformed/resource-only APK без остановки сканирования, с записью bytes, package, label, versionCode, SHA-256 и path. До завершения этого отчёта точную экономию в мегабайтах не заявляем.
 
 ## Статус
 
