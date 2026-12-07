@@ -106,10 +106,10 @@
 Полная таблица package IDs, paths и точных размеров из run `47889764926` вынесена в `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`.
 
 - Инвентарь: 114 APK файлов (111 system + 3 vendor overlays), суммарно 1,188,038,113 bytes (1,133.00 MiB).
-- `remove_after_dependency_audit`: 32 APK, 568,922,303 bytes (542.57 MiB).
+- `remove_after_dependency_audit`: 33 APK, 571,856,650 bytes (545.36 MiB).
 - `remove_after_functional_tests`: 11 APK, 65,753,152 bytes (62.71 MiB).
-- Верхняя сумма после обеих стадий: 634,675,455 bytes (605.27 MiB) исходного размера APK.
-- По округлённому `du -h` размер 42 каталогов этих кандидатов — около 674.66 MiB, так как сюда входят OAT/другие файлы рядом с APK. Это ориентир каталожного footprint, не точная экономия.
+- Верхняя сумма после обеих стадий: 637,609,802 bytes (608.07 MiB) исходного размера APK.
+- По округлённому `du -h` размер 43 каталогов этих кандидатов — около 679.76 MiB, так как сюда входят OAT/другие файлы рядом с APK. Это ориентир каталожного footprint, не точная экономия.
 - `disable_only` и `disable_after_first_setup` не уменьшают firmware image, пока APK остаются в system/product.
 
 Это потенциальная экономия сырого APK-пayload. Фактическое уменьшение MStar BIN/RAR будет измерено только после удаления из копии файловой системы, shrink/repack ext4 + super и повторной упаковки. Никакой package из таблиц пока физически не удалён.
