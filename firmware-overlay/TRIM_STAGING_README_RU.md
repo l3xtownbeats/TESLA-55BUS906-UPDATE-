@@ -1,52 +1,46 @@
-# TESLA 55S906BUS — офлайн-очистка APK и подготовка staging
+# TESLA 55S906BUS — read-only APK dependency audit
 
-**НЕ ПРОШИВАТЬ.**
+**НЕ ПРОШИВАТЬ. Этот этап не удаляет APK и не производит system.img.**
 
-**Приоритет проекта — не допустить превращения телевизора в кирпич.** Этот этап работает только с распакованной копией исходного logical `system.img`. Он не создает безопасный USB UPDATE и не доказывает совместимость измененного образа с Secure Boot / AVB.
+## Текущее разрешение владельца
 
-## Что делает staging
+Только три приложения разрешено рассматривать как возможные кандидаты для последующего удаления:
 
-- Проверяет точный SHA-256 исходного MStar BIN.
-- Проверяет четыре разрешённых Package ID, точные пути, размеры и SHA-256 APK.
-- Проверяет, что каталог APK не содержит второго неразрешённого приложения.
-- Сканирует оставшуюся систему на ссылки на package IDs.
-- Для DEX-файлов сохраняет классы и методы, в которых строка Package ID встречается в `const-string`.
-- При обнаружении ссылок прекращает удаление всех четырёх кандидатов: никаких частичных удалений.
-- Проверяет ext4 до и после staging и сохраняет диагностические отчёты.
-- Никогда не прошивает устройство, не меняет GPT и не монтирует пользовательский телевизор.
+- Netflix — `com.netflix.ninja`
+- Prime Video — `com.amazon.amazonvideo.livingroom`
+- YouTube TV — `com.google.android.youtube.tv`
 
-## Четыре кандидата
+Это разрешение на аудит, а не безусловное удаление. Все остальные 41 измеренные записи и любые support/observer/launch packages не утверждены к физическому удалению.
 
-- Facebook Watch — `com.facebook.katana`.
-- Daily Play — `com.smartdevice.recommendation`.
-- ARC Recommendation — `com.smartdevice.acr.recommendation`.
-- Retail Display Demo — `fusion.android.tv.demo`.
+## Что делает workflow
 
-Удаление всех четырёх разрешено только после анализа точных ссылок и проверки функциональных сценариев. Название приложения или отсутствие его плитки не доказывают, что оно не используется системой.
+- Проверяет SHA-256 исходного MStar BIN и распаковывает logical system для чтения.
+- Проверяет APK identity, путь, размер и SHA-256 только для трёх разрешённых кандидатов.
+- Проверяет protected package inventory.
+- Сканирует файлы оставшейся системы на прямые Package ID references и сохраняет контекст найденных ссылок.
+- Монтирует system.img только read-only с `ro,noload`.
+- Не запускает удаление, не изменяет ext4, не пересобирает super/MStar, не подписывает и не прошивает устройство.
+- Создаёт диагностический ZIP, который **не содержит system.img**.
 
-## Что сохраняется
+Нулевое количество строк в статическом сканере не доказывает отсутствие JNI, reflection, binder, RPC, динамических intent или иных runtime dependencies. Для удаления всё равно нужны функциональные тесты на точной ревизии телевизора.
 
-- Live TV, tuner, channel database, EPG и региональные TV-конфигурации.
-- HDMI, CEC, ARC, USB, Ethernet, Wi-Fi, Bluetooth и телефонный пульт.
-- Google Cast, OEM Cast/iCasting, DLNA и локальный медиаплеер.
-- 4K60, HDR, MediaCodec/OMX, GPU/HWC, PQ/AQ, FRC/MEMC и заводские настройки изображения.
-- Audio HAL/DSP, Dolby/DTS, Widevine/HDCP и сертификационные компоненты.
-- GMS, Play Store, WebView/Trichrome, voice search, TTS, TalkBack и Gboard.
-- Recovery, Secure Boot / AVB, сертификаты, tvconfig/tvcertificate, NVRAM и factory data.
+## Защищённые функции
 
-## Почему готовый USB UPDATE пока запрещён
+Live TV, tuner, channel database, EPG, HDMI/CEC/ARC, USB, Ethernet, Wi-Fi, Bluetooth, пульт/управление телефоном, 4K60/HDR, MediaCodec/OMX, GPU/HWC, PQ/AQ, FRC/MEMC, аудио/Dolby/DTS, Widevine/HDCP, Google Cast, OEM Cast/iCasting, OEM local media, recovery, Secure Boot/AVB, сертификаты, tvconfig/tvcertificate, NVRAM, factory data и panel calibration остаются вне изменений.
 
-В штатном MStar `_script.bin` обнаружены операции `mmc rmgpt`, `mmc create userdata` и `mmc erase.p userdata`, а также перезапись критических boot/security/factory-разделов. Штатный полный сценарий нельзя использовать для обновления без потери данных.
+## Два режима установки
 
-В исходном образе используется AVB `SHA256_RSA4096`. Наличие публичного ключа в `vbmeta` не предоставляет закрытый OEM signing key и не доказывает, что изменённый `super/system` будет принят загрузчиком. Восстановление после потери питания на точной ревизии платы также пока не испытано.
+Проектный контракт двух режимов описан в `INSTALLATION_MODES_RU.md` и `install-mode-policy.json`:
 
-Обязательные условия выпуска перечислены здесь: [UPDATE_RELEASE_SAFETY_GATE_RU.md](UPDATE_RELEASE_SAFETY_GATE_RU.md).
+1. **Обновление поверх старой прошивки** — заменить утверждённые системные logical partitions, не трогая userdata.
+2. **Чистая установка** — то же обновление плюс очистка только userdata после явного выбора владельца.
 
-## Статусы файлов
+Оба режима пока выключены для выпуска: OEM signing/update verifier, восстановление и тесты потери питания не доказаны. Штатный MStar script не используется: он выполняет GPT/userdata destructive operations.
 
-- `TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip` — настройка Android launcher/theme, не прошивка.
-- `system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img` — офлайн-образ для лабораторного анализа, не прошивка.
-- `TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip` — лабораторный staging с отчётами, не прошивка.
-- USB UPDATE / flashable firmware — **НЕ ВЫПУЩЕН**.
+## Артефакты и статус
 
-Текущий статус — **NO-GO / NOT FLASHABLE**. Пока не подтверждены OEM-подпись, update verifier, backup/restore, безопасная схема без GPT/userdata erase и полные испытания на запасной плате той же ревизии, изменённый образ нельзя передавать на прошивку телевизора.
+- CleanYourTV MINIMAL GLASS provisioning ZIP — отдельная настройка Android, не прошивка.
+- APK dependency audit ZIP — отчёты, не прошивка; system.img внутри отсутствует.
+- Signed USB UPDATE / recovery image — **НЕ ВЫПУЩЕН**.
+
+Текущий статус firmware: **NO-GO / NOT FLASHABLE**.
