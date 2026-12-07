@@ -13,7 +13,9 @@ import json
 import re
 import shutil
 import subprocess
+import struct
 import sys
+import zipfile
 from pathlib import Path
 
 EXPECTED_SOURCE_SHA256 = "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd"
@@ -95,6 +97,215 @@ def contains_any(path: Path, needles: list[bytes]) -> list[bytes]:
                 break
             tail = block[-overlap:] if overlap > 0 else b""
     return sorted(found)
+
+def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
+    value = 0
+    shift = 0
+    while True:
+        if offset >= len(data) or shift > 35:
+            raise RuntimeError("Invalid DEX ULEB128")
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7F) << shift
+        if not (byte & 0x80):
+            return value, offset
+        shift += 7
+
+def dex_strings(data: bytes) -> list[str]:
+    if len(data) < 0x70 or not data.startswith(b"dex\n"):
+        return []
+    size, offset = struct.unpack_from("<II", data, 0x38)
+    if size > 1_000_000 or offset + size * 4 > len(data):
+        raise RuntimeError("Invalid DEX string table")
+    output = []
+    for index in range(size):
+        string_off = struct.unpack_from("<I", data, offset + index * 4)[0]
+        _, cursor = read_uleb128(data, string_off)
+        end = data.find(b"\0", cursor)
+        if end < 0:
+            raise RuntimeError("Unterminated DEX string")
+        output.append(data[cursor:end].decode("utf-8", errors="replace"))
+    return output
+
+def dex_package_string_methods(data: bytes, needles: list[bytes]) -> list[tuple[str, str, str]]:
+    """Return methods whose DEX const-string instruction loads a candidate Package ID."""
+    strings = dex_strings(data)
+    if not strings:
+        return []
+    target_ids = {
+        index: value for index, value in enumerate(strings)
+        if any(needle.decode("ascii") in value for needle in needles)
+    }
+    if not target_ids:
+        return []
+
+    type_count, type_off = struct.unpack_from("<II", data, 0x40)
+    method_count, method_off = struct.unpack_from("<II", data, 0x58)
+    class_count, class_off = struct.unpack_from("<II", data, 0x60)
+    if (type_count > 1_000_000 or method_count > 2_000_000 or
+            class_count > 1_000_000 or type_off + type_count * 4 > len(data) or
+            method_off + method_count * 8 > len(data) or
+            class_off + class_count * 32 > len(data)):
+        raise RuntimeError("Invalid DEX type/method/class table")
+
+    type_strings = [
+        strings[struct.unpack_from("<I", data, type_off + i * 4)[0]]
+        for i in range(type_count)
+    ]
+    method_ids = [
+        struct.unpack_from("<HHI", data, method_off + i * 8)
+        for i in range(method_count)
+    ]
+
+    # Standard Dalvik instruction widths in 16-bit code units.
+    widths = [1] * 256
+    for op in (0x02, 0x05, 0x08, 0x13, 0x15, 0x16, 0x17, 0x19, 0x1A, 0x1C,
+               0x1F, 0x20, 0x22, 0x23, 0x29, 0x2D, 0x2E, 0x2F, 0x30, 0x31,
+               0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B,
+               0x3C, 0x3D, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97,
+               0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1,
+               0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB,
+               0xAC, 0xAD, 0xAE, 0xAF, 0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5,
+               0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF,
+               0xE0, 0xE1, 0xE2, 0xFE, 0xFF):
+        widths[op] = 2
+    for op in range(0x44, 0x6E):
+        widths[op] = 2
+    for op in range(0x6E, 0x73):
+        widths[op] = 3
+    for op in range(0x74, 0x79):
+        widths[op] = 3
+    for op in (0x14, 0x1B, 0x24, 0x25, 0x26, 0x2A, 0x2B, 0x2C, 0xFC, 0xFD):
+        widths[op] = 3
+    widths[0x18] = 5
+    widths[0xFA] = 4
+    widths[0xFB] = 4
+
+    def scan_code(code_off: int, owner: str, method_name: str) -> list[tuple[str, str, str]]:
+        if code_off + 16 > len(data):
+            return []
+        insns_size = struct.unpack_from("<I", data, code_off + 12)[0]
+        insns_off = code_off + 16
+        if insns_size > 10_000_000 or insns_off + insns_size * 2 > len(data):
+            return []
+        units = struct.unpack_from("<" + "H" * insns_size, data, insns_off)
+        hits = []
+        pc = 0
+        while pc < insns_size:
+            unit = units[pc]
+            opcode = unit & 0xFF
+            if opcode == 0x00 and unit in (0x0100, 0x0200, 0x0300):
+                if pc + 1 >= insns_size:
+                    break
+                if unit == 0x0100:
+                    count = units[pc + 1]
+                    width = 4 + count * 2
+                elif unit == 0x0200:
+                    count = units[pc + 1]
+                    width = 2 + count * 4
+                else:
+                    if pc + 3 >= insns_size:
+                        break
+                    element_width = units[pc + 1]
+                    count = units[pc + 2] | (units[pc + 3] << 16)
+                    width = 4 + (element_width * count + 1) // 2
+                pc += max(1, width)
+                continue
+            string_index = None
+            if opcode == 0x1A and pc + 1 < insns_size:
+                string_index = units[pc + 1]
+            elif opcode == 0x1B and pc + 2 < insns_size:
+                string_index = units[pc + 1] | (units[pc + 2] << 16)
+            if string_index in target_ids:
+                hits.append((owner, method_name, target_ids[string_index]))
+            pc += max(1, widths[opcode])
+        return hits
+
+    hits = []
+    for class_index in range(class_count):
+        record = struct.unpack_from("<IIIIIIII", data, class_off + class_index * 32)
+        class_idx, _, _, _, _, _, class_data_off, _ = record
+        if class_idx >= len(type_strings) or not class_data_off:
+            continue
+        owner = type_strings[class_idx]
+        cursor = class_data_off
+        static_count, cursor = read_uleb128(data, cursor)
+        instance_count, cursor = read_uleb128(data, cursor)
+        direct_count, cursor = read_uleb128(data, cursor)
+        virtual_count, cursor = read_uleb128(data, cursor)
+        for _ in range(static_count + instance_count):
+            _, cursor = read_uleb128(data, cursor)
+            _, cursor = read_uleb128(data, cursor)
+        for method_group_count in (direct_count, virtual_count):
+            method_index = 0
+            for _ in range(method_group_count):
+                delta, cursor = read_uleb128(data, cursor)
+                method_index += delta
+                _, cursor = read_uleb128(data, cursor)  # access flags
+                code_off, cursor = read_uleb128(data, cursor)
+                if method_index >= len(method_ids) or not code_off:
+                    continue
+                method_class, _, name_index = method_ids[method_index]
+                if method_class != class_idx or name_index >= len(strings):
+                    continue
+                hits.extend(scan_code(code_off, owner, strings[name_index]))
+    return hits
+
+def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]:
+    needles = [package.encode("ascii") for package in packages]
+    rows = [f"FILE {path.relative_to(mount)} bytes={path.stat().st_size} sha256={sha256(path)}"]
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                dex_entries = [
+                    name for name in archive.namelist()
+                    if re.fullmatch(r"(?:.*/)?classes(?:[2-9][0-9]*)?\\.dex", name)
+                ]
+                for entry in dex_entries:
+                    try:
+                        data = archive.read(entry)
+                        for owner, method, value in dex_package_string_methods(data, needles):
+                            rows.append(f"  DEX {entry}: {owner}->{method} const-string {value}")
+                    except Exception as exc:
+                        rows.append(f"  DEX {entry}: analysis_error={exc}")
+        else:
+            data = path.read_bytes()
+            for package in packages:
+                needle = package.encode("ascii")
+                start = 0
+                while True:
+                    offset = data.find(needle, start)
+                    if offset < 0:
+                        break
+                    left = max(0, offset - 80)
+                    right = min(len(data), offset + len(needle) + 80)
+                    excerpt = re.sub(rb"[^ -~]", b".", data[left:right]).decode("ascii", errors="replace")
+                    rows.append(f"  RAW offset=0x{offset:x} package={package} context={excerpt}")
+                    start = offset + len(needle)
+    except Exception as exc:
+        rows.append(f"  ANALYSIS_ERROR {exc}")
+    if len(rows) == 1:
+        rows.append("  No matching DEX const-string or raw byte occurrence extracted")
+    return rows
+
+def write_reference_details(system_root: Path, mount: Path, report: Path,
+                            reference_rows: list[tuple[str, str]]) -> None:
+    grouped = {}
+    for package, relative_path in sorted(set(reference_rows)):
+        grouped.setdefault(relative_path, set()).add(package)
+    lines = [
+        "Static package-reference details.",
+        "DEX const-string entries identify methods that embed a package ID; they are not by themselves proof of runtime execution.",
+        "Review every match before removing its target package.",
+        ""
+    ]
+    for relative_path, packages in sorted(grouped.items()):
+        source = safe_join(mount, relative_path)
+        lines.extend(reference_details(source, sorted(packages), mount))
+        lines.append("")
+    (report / "TRIM_REFERENCE_DETAILS.txt").write_text(
+        "\\n".join(lines), encoding="utf-8"
+    )
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -222,6 +433,7 @@ def main() -> int:
         stream.write("candidate_package_id\treferencing_file\n")
         for package, path in sorted(set(ref_rows)):
             stream.write(f"{package}\t{path}\n")
+    write_reference_details(system_root, mount, report, ref_rows)
 
     # Record the full directory footprint and per-file hashes before changing anything.
     directory_rows = []
