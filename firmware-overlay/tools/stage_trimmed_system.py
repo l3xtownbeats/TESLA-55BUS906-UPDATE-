@@ -370,7 +370,7 @@ def main() -> int:
     parser.add_argument("--mount", required=True, type=Path,
                         help="Root of mounted system.img")
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--safe-list", required=True, type=Path,
+    parser.add_argument("--review-scope", required=True, type=Path,
                         help="Package IDs selected for read-only dependency review; not a deletion allowlist")
     parser.add_argument("--report-dir", required=True, type=Path)
     args = parser.parse_args()
@@ -394,7 +394,7 @@ def main() -> int:
             candidates[package] = record
 
     allowed = {
-        line.strip() for line in args.safe_list.read_text(encoding="utf-8").splitlines()
+        line.strip() for line in args.review_scope.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     }
     if not allowed:
