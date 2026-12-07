@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib.util
 import unittest
+import tempfile
+import zipfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("stage_trimmed_system.py")
@@ -26,6 +28,21 @@ class DexEntryPatternTests(unittest.TestCase):
                      "notclasses.dex", "classes10.odex"):
             with self.subTest(name=name):
                 self.assertIsNone(MODULE.DEX_ENTRY_RE.fullmatch(name))
+
+
+class ArchiveReferenceTests(unittest.TestCase):
+    def test_compressed_apk_members_are_scanned(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "sample.apk"
+            with zipfile.ZipFile(apk, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("classes.dex", b"prefix Lcom/netflix/ninja/SomeClass; suffix")
+                archive.writestr("res/raw/config.txt", b"com.amazon.amazonvideo.livingroom")
+            found = MODULE.contains_any_in_archive(
+                apk,
+                [b"com.netflix.ninja", b"com.amazon.amazonvideo.livingroom",
+                 b"com.google.android.youtube.tv"],
+            )
+            self.assertEqual(found, [b"com.amazon.amazonvideo.livingroom", b"com.netflix.ninja"])
 
 
 class ReportFormattingTests(unittest.TestCase):
