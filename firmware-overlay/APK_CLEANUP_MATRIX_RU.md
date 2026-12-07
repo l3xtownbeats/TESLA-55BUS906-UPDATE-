@@ -121,13 +121,13 @@
 | Раздел | Размер | Текущее решение |
 |---|---:|---|
 | `super.bin` | 2,150,629,376 bytes | Содержит Android `system` и `vendor`; не удалять |
-| `3rd_rw.bin` | 157,286,400 bytes | Не классифицирован; исследовать read-only |
-| `tvservice.bin` | 146,800,640 bytes | Сохранить до проверки состава TV service/input/tuner |
-| `3rd_a.bin` | 125,829,120 bytes | Не классифицирован; исследовать read-only |
+| `3rd_rw.bin` | 157,286,400 bytes | ext4: 36,706/38,400 free blocks (143.38 MiB); содержит DLNA, FreeviewPlayReference, Dolby Audio, Intertrust Marlin, MPEG-DASH, upgrade, WPF browser. Сервисы сохранить; возможен только проверенный short/sparse repack с той же eMMC allocation |
+| `tvservice.bin` | 146,800,640 bytes | ext4 superblock readable, 11,098/35,840 free blocks (43.35 MiB), но root directory не распаковывается. Сохранить до полного восстановления списка файлов и проверки TV service/input/tuner |
+| `3rd_a.bin` | 125,829,120 bytes | SquashFS FSSIZE 113,123,284 bytes (107.88 MiB); 12.12 MiB trailing padding. Содержимое/сервисы сохранить; исследовать только tail repack |
 | `cache.bin` | 73,804 bytes in MStar container; target partition 100 MiB | Script содержит `mmc erase.p cache`, но не `mmc write.p cache`; не считать 100 MiB целевым файлом UPDATE и не удалять chunk без повторной проверки offsets/script |
-| `swconfig.bin` | 104,857,600 bytes | Сохранить до проверки board/panel/PQ/AQ/EDID/config |
+| `swconfig.bin` | 104,857,600 bytes | ext4: 24,149/25,600 free blocks (94.33 MiB); содержит swconfig_version.ini и модели C55G3AXX9K53T00D10/C55U20XX9K53T00D10/S75U20XX9K56T00D00. Config сохранить; рассматривать только проверенный image repack |
 | `upgrade.bin` | 209,715,200 bytes | Сохранить: раздел может участвовать в MStar UPDATE/recovery |
-| `linux_rootfs_a.bin` | 89,128,960 bytes | Не классифицирован; проверить init, drivers, scripts и dependencies |
+| `linux_rootfs_a.bin` | 89,128,960 bytes | SquashFS FSSIZE 40,334,870 bytes (38.47 MiB); 46.53 MiB trailing padding. Linux runtime сохранить; исследовать только tail repack |
 | `recovery.bin` | 29,360,128 bytes | Сохранить |
 | `boot.bin` | 20,971,520 bytes | Сохранить |
 | `metadata.bin` | 16,777,216 bytes | Сохранить; Android metadata/partition state |
@@ -145,6 +145,8 @@
 Проверка `_script.bin` уточняет `cache`: MStar создаёт целевой eMMC-раздел размером `0x6400000` (100 MiB), загружает из BIN фрагмент `0x1204c` (73 804 bytes), затем выполняет `mmc erase.p cache` без последующего `mmc write.p cache`. Следовательно, 100 MiB — allocation на устройстве, а не размер данных в UPDATE; удаление этого небольшого фрагмента без перестройки всех последующих file offsets недопустимо.
 
 Перед любым уменьшением `3rd_a`, `3rd_rw`, `linux_rootfs_a`, `tvservice`, `swconfig`, `upgrade` и `cache` необходимо определить формат, извлечь список файлов/сервисов read-only, разобрать команды из MStar update script и проверить обращения из MBOOT/Android. Пока эти разделы не классифицированы, они не включаются в список удалений.
+
+Суммарные free ext4 blocks / trailing padding по `3rd_rw`, `swconfig`, `linux_rootfs_a`, `3rd_a` и `tvservice` — примерно **339.72 MiB raw-image slack**. Это только потенциальная экономия размера извлечённых partition images при корректном repack; не равна экономии скачиваемого RAR, не является удаляемым содержимым и не разрешает уменьшать eMMC allocation или менять write length без подтверждённого update-script/AVB пути.
 
 ## Release gate
 
