@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "device": "TESLA 55S906BUS / 9K53G / 55G7A / MT9602 / Android 10 API 29",
+  "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
+  "policy_status": "DESIGN_ONLY_NOT_FLASHABLE",
+  "default_mode": "update_preserve_data",
+  "installer": {
+    "exists": false,
+    "release_enabled": false,
+    "oem_signing_path_verified": false,
+    "update_verifier_acceptance_verified": false,
+    "recovery_on_identical_spare_board_verified": false,
+    "note": "Policy contract only; no signed installer or write-capable script is produced."
+  },
+  "modes": {
+    "update_preserve_data": {
+      "title_ru": "Обновление поверх старой прошивки — с сохранением данных",
+      "default": true,
+      "release_enabled": false,
+      "preserve_userdata": true,
+      "erase_targets": [],
+      "write_targets": [],
+      "target_rule": "Only explicitly inventoried and OEM-accepted logical OS partitions may be written after signing and recovery gates pass. Empty write_targets means no partition is currently authorized for writing.",
+      "requirements": [
+        "Verify exact board, panel, bootloader, partition map and current firmware before any update.",
+        "Verify OEM-approved signature and exact update-verifier acceptance.",
+        "Replace the complete declared OS partition state; do not copy APKs over a live system partition.",
+        "Prove userdata is neither erased, reformatted, recreated nor overwritten.",
+        "Prove power-loss recovery and rollback on a spare board of the exact hardware revision."
+      ]
+    },
+    "clean_install": {
+      "title_ru": "Чистая установка — с очисткой пользовательского раздела",
+      "default": false,
+      "release_enabled": false,
+      "preserve_userdata": false,
+      "erase_targets": [
+        "userdata"
+      ],
+      "write_targets": [],
+      "target_rule": "Clean means a fresh user-data environment. It does not mean erasing GPT, boot/security/factory partitions, panel calibration or the entire eMMC.",
+      "require_explicit_user_selection": true,
+      "requirements": [
+        "Show an unmistakable data-loss warning and require explicit selection of clean_install.",
+        "Erase only userdata after the signed update payload and recovery path are verified.",
+        "Never use the stock MStar full script because it repartitions and touches protected partitions.",
+        "Prove cold boot, setup wizard, account enrollment, Wi-Fi, Live TV, HDMI/CEC, audio and recovery on an identical spare board."
+      ]
+    }
+  },
+  "always_preserve": [
+    "GPT / partition table",
+    "MBOOT",
+    "MBOOTBAK",
+    "OP-TEE",
+    "boot",
+    "recovery",
+    "DTBO",
+    "vbmeta",
+    "vbmeta_system",
+    "tvcertificate",
+    "tvconfig",
+    "factory",
+    "NVRAM",
+    "PQ/AQ",
+    "EDID",
+    "TCON",
+    "panel gamma and timing",
+    "MAC address and serial number",
+    "panel and audio calibration"
+  ],
+  "forbidden_operations": [
+    "mmc rmgpt",
+    "mmc create userdata",
+    "mmc erase.p userdata",
+    "recreate GPT",
+    "erase MBOOT or MBOOTBAK",
+    "replace vbmeta without an OEM-approved signed chain",
+    "erase factory or calibration partitions",
+    "bypass Secure Boot, AVB, rollback protection or update verifier"
+  ],
+  "release_gates": {
+    "exact_hardware_identity": false,
+    "signed_payload_and_verifier_acceptance": false,
+    "verified_backup_and_restore": false,
+    "power_loss_recovery": false,
+    "update_mode_userdata_preservation": false,
+    "clean_mode_userdata_only_erase": false,
+    "full_functional_test_on_identical_spare_board": false
+  }
+}
