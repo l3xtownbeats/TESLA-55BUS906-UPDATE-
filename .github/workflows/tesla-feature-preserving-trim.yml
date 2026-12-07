@@ -112,6 +112,18 @@ jobs:
           git clone --depth 1 https://github.com/theubusu/unixtract.git "$WORK/unixtract-src"
           cargo build --release --manifest-path "$WORK/unixtract-src/Cargo.toml"
           "$WORK/unixtract-src/target/release/unixtract" -o dump_dec_hdrs "$BIN" "$WORK/unixtract"
+          SCRIPT="$WORK/unixtract/_script.bin"
+          test -s "$SCRIPT"
+          strings -a -n 4 "$SCRIPT" > "$WORK/report/UPDATE_SCRIPT_STRINGS_ASCII.txt"
+          strings -el -n 4 "$SCRIPT" > "$WORK/report/UPDATE_SCRIPT_STRINGS_UTF16LE.txt"
+          {
+            echo "=== SHA-256 ==="
+            sha256sum "$SCRIPT"
+            echo "=== Potential destructive / data-preservation commands ==="
+            grep -Ein 'userdata|mmc[[:space:]]+erase|erase\.p|format|wipe|first_setup|MstarUpgrade_complete|mmc[[:space:]]+write\.p' \
+              "$WORK/report/UPDATE_SCRIPT_STRINGS_ASCII.txt" \
+              "$WORK/report/UPDATE_SCRIPT_STRINGS_UTF16LE.txt" || true
+          } | tee "$WORK/report/UPDATE_SCRIPT_SAFETY_SCAN.txt"
           SUPER="$WORK/unixtract/super.bin"
           test -s "$SUPER"
           git clone --depth 1 --branch android-14 https://github.com/itsNileshHere/android-lptools.git "$WORK/lptools"
