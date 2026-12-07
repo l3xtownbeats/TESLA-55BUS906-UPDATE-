@@ -4,7 +4,7 @@
 Исходный MStar BIN SHA-256: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd`  
 Источник Package ID/path: артефакт `TESLA-S906-firmware-audit`, workflow run #21, ветка `lite-firmware-audit`.  
 Статус: **матрица очистки и контрольный allowlist; это ещё не изменённый и не подписанный firmware image.**
-Машиночитаемый список пакетов для будущей проверки и оценки размера: `firmware-overlay/apk-cleanup-manifest.json`.
+Машиночитаемый список кандидатов на удаление: `firmware-overlay/apk-cleanup-manifest.json`. Утверждённая обратимая схема отключения 9 компонентов: `firmware-overlay/app-disable-policy.json`.
 
 ## Правило
 
@@ -155,3 +155,20 @@
 
 
 Не изменять ради экономии `tvcertificate`, `tvconfig`, MBOOT, vbmeta, recovery, FRC, PQ/AQ, EDID, TCON, gamma, panel timing, audio calibration, DRM/HDCP или пользовательские ключи.
+
+
+## Утверждённая схема обратимого отключения (9 компонентов)
+
+| Компонент | Package ID | Решение |
+|---|---|---|
+| Google Text-to-Speech | `com.google.android.tts` | Отключить обратимо после проверки загрузки |
+| TalkBack | `com.google.android.marvin.talkback` | Отключить обратимо после проверки загрузки |
+| Local Backup Transport | `com.android.localtransport` | Оставить включённым |
+| Shared Storage Backup | `com.android.sharedstoragebackup` | Оставить включённым |
+| Partner Auto Install | `android.autoinstalls.config.SW` | Отключить после первоначальной настройки |
+| SpeedChannels | `com.smartdevice.speedchannels` | Отключить только после полного теста Live TV |
+| Google Partner Setup | `com.google.android.partnersetup` | Отключить после первоначальной настройки и перезагрузки |
+| Google One Time Initializer | `com.google.android.onetimeinitializer` | Отключить после первоначальной настройки и перезагрузки |
+| Katniss | `com.google.android.katniss` | Отключить, APK сохранить |
+
+**Критически важно:** все девять APK остаются в прошивке. Backup transports остаются включёнными. Отключение выполняется отдельно через ADB, обратимо командой `pm enable <package>`; это не часть установки UPDATE. SpeedChannels блокируется до успешного тестирования Live TV. Не добавлять автоматическое отключение в init/OTA/boot scripts.
