@@ -1,1 +1,2 @@
 Read-only firmware audit workflow trigger. Source firmware volumes remain unchanged.
+Requested read-only INFO remote-key and full TV Settings audit on current S906 factory image.
