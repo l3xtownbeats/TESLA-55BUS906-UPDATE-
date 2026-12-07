@@ -6,7 +6,9 @@ on:
     paths:
       - 'firmware-overlay/app-disable-policy.json'
       - 'firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1'
-      - 'firmware-overlay/INSTALL_MODES_RU.md'
+      - 'firmware-overlay/INSTALLATION_MODES_RU.md'
+      - 'firmware-overlay/install-mode-policy.json'
+      - 'firmware-overlay/tools/validate_install_modes.py'
       - '.github/workflows/tesla-lite-policy-validation.yml'
   workflow_dispatch:
 
@@ -19,10 +21,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            firmware-overlay/app-disable-policy.json
+            firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1
+            firmware-overlay/INSTALLATION_MODES_RU.md
+            firmware-overlay/install-mode-policy.json
+            firmware-overlay/tools/validate_install_modes.py
+          sparse-checkout-cone-mode: false
       - name: Validate reversible package policy and dual install-mode contract
         shell: bash
         run: |
           set -euo pipefail
+          python3 firmware-overlay/tools/validate_install_modes.py
+          python3 -m py_compile firmware-overlay/tools/validate_install_modes.py
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -40,8 +52,8 @@ jobs:
           for package in keep | disable:
               assert package in script, f"ADB script missing {package}"
           assert "pm disable-user" in script and "pm enable" in script
-          modes=Path("firmware-overlay/INSTALL_MODES_RU.md").read_text()
-          for marker in ("userdata", "NO-GO", "Сохранить данные", "Чистая установка"):
+          modes=Path("firmware-overlay/INSTALLATION_MODES_RU.md").read_text()
+          for marker in ("userdata", "NO-GO", "обновление поверх старой", "чистая установка"):
               assert marker.lower() in modes.lower(), marker
           print("PASS: 7 reversible disables; 2 backup transports kept enabled; all APK payloads preserved.")
           print("PASS: dual install-mode contract validated. No firmware image is produced.")
