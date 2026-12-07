@@ -163,6 +163,21 @@
 
 Значение ~679.8 MiB — округлённая оценка размера каталогов, не контрольная сумма и не точное число удаляемых блоков ext4. Для release-сборки нужен повторный byte-exact `du -B1`/file listing до и после trim, затем `e2fsck`, shrink/repack и измерение реально полученного MStar BIN/RAR.
 
+
+## Дополнительные кандидаты на уменьшение raw MStar BIN — только repack optimization
+
+В отдельном read-only partition audit обнаружено примерно **339.72 MiB** свободных ext4 blocks / хвостового padding в нескольких MStar partition images. Это **не перечень удаляемых функций** и не обещание уменьшения скачиваемого RAR: свободные блоки уже хорошо сжимаются RAR, а updater сейчас загружает файлы фиксированными длинами и использует конкретные offsets.
+
+| Раздел | Размер payload | Свободные блоки / padding | Что внутри / решение |
+|---|---:|---:|---|
+| 3rd_rw.bin | 157,286,400 bytes | 36,706 из 38,400 ext4 blocks = 150,347,776 bytes (143.38 MiB) | Root содержит каталоги DLNA, FreeviewPlayReference, Dolby Audio, DSM-CC, Intertrust Marlin, MPEG-DASH, MSS, upgrade и WPF browser; listed data около 124 KiB, ext4 journal 4 MiB. Сервисы сохранить; возможен только проверенный sparse/short-image repack без изменения eMMC partition и runtime capacity. |
+| swconfig.bin | 104,857,600 bytes | 24,149 из 25,600 ext4 blocks = 98,914,304 bytes (94.33 MiB) | Внутри swconfig_version.ini и model configs C55G3AXX9K53T00D10, C55U20XX9K53T00D10, S75U20XX9K56T00D00. Все board/panel configs сохранить; возможен только container/image repack при той же доступной ёмкости. |
+| linux_rootfs_a.bin | 89,128,960 bytes | SquashFS FSSIZE 40,334,870 bytes; trailing padding 48,794,090 bytes (46.53 MiB) | Не удалять Linux rootfs; только проверить, можно ли исключить padding из filepartload/write length с пересчётом всех offsets. |
+| 3rd_a.bin | 125,829,120 bytes | SquashFS FSSIZE 113,123,284 bytes; trailing padding 12,705,836 bytes (12.12 MiB) | SquashFS с 1,043 inodes; сохранить весь runtime content, изучить только trailing padding. |
+| tvservice.bin | 146,800,640 bytes | 11,098 из 35,840 ext4 blocks = 45,457,408 bytes (43.35 MiB) | ext4 superblock readable, но root directory не распаковывается (corrupted directory report); не shrink/delete, пока не восстановлен полный read-only listing и не выяснена функция. |
+
+Суммарные **339.72 MiB** — верхняя теоретическая сумма free/padding bytes в raw extracted partition images. Она не включает содержимое 3rd_rw/swconfig, которое требуется runtime. Не уменьшать физический размер этих eMMC partitions. Даже trim ext4/SquashFS файлов без корректного обновления MStar filepartload/mmc write.p offsets, lengths и подписанных metadata недопустим.
+
 ## Почему это ещё не готовый UPDATE
 
 1. Удаление APK из ext4 само по себе **не уменьшает размер выделенного system logical partition**. После удаления потребуется корректная пересборка ext4, Android `super` metadata/extents и MStar container с повторной проверкой offsets и размеров.
