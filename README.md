@@ -41,11 +41,28 @@ Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permiss
 - Android 10, 32-bit userspace, 4 × Cortex-A53, Mali-G52, 2 GB RAM, 16 GB eMMC-class storage
 - 4K panel, 60 Hz
 
-## Предварительная оценка места в system
+## Измеренный аудит размера и план очистки
 
-В повторном read-only аудите run `47885858264` системная ext filesystem смонтировалась, `e2fsck -fn` прошёл все пять проверок без ошибок. В `system.img` размером 1,766,825,984 bytes занято 423,236 из 424,528 блоков; свободно только 1,292 блока (~5.05 MiB, 0.30%). В отчёте directory usage крупнейшие каталоги: `system/product` — 671 MiB, `system/app` — 447 MiB, `system/lib` — 141 MiB, `system/framework` — 127 MiB, `system/apex` — 85 MiB, `system/fonts` и `system/priv-app` — по 73 MiB. Это подтверждает, что есть смысл чистить реальные APK/ресурсы, но не означает, что весь объём этих каталогов — мусор.
+Повторный read-only аудит исходного BIN `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd` завершился успешно (Actions run `47889764926`, artifact `16095222396`). Получены реальные bytes, package IDs, пути и SHA-256 APK из system/vendor:
 
-Исторический полный inventory run #21 зафиксировал 104 APK + 9 overlay APK и 112 уникальных Package ID; он содержит пути, но не размеры отдельных APK. В run #28 inventory шаг остановился до APK scan: команда `du` вернула ненулевой код на отдельных файловых записях, а строгий `pipefail` прервал шаг (stderr был скрыт). Поэтому прежняя попытка не получила размеры APK. В run #30 добавлена fail-soft обработка `aapt`, а в run #31 — fail-soft обход `du` с глубиной до каталогов приложений и сохранением диагностических ошибок. До успешного отчёта точную экономию в мегабайтах не заявляем.
+- 114 APK файлов в инвентаре (111 system + 3 vendor overlays), суммарно **1,188,038,113 bytes / 1,133.00 MiB**.
+- 32 кандидата на физическое удаление после reverse-dependency audit: **568,922,303 bytes / 542.57 MiB**.
+- 11 кандидатов, которые можно удалять только после функциональных испытаний: **65,753,152 bytes / 62.71 MiB**.
+- Верхняя сумма APK файлов в двух группах — **634,675,455 bytes / 605.27 MiB**. Это объём исходных APK, не обещание такого же уменьшения готового BIN/RAR.
+- Отдельно обнаружены два варианта `com.mediatek.wwtv.setupwizard`; нельзя удалять один до проверки региональной и панельной конфигурации.
+
+Отчёт с полными package IDs, путями и размерами: `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`. Матрица удаления и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`; машиночитаемый manifest: `firmware-overlay/apk-cleanup-manifest.json`.
+
+Крупнейшие подтверждённые места-кандидаты: SwaiotHomeTV 84.34 MiB, Netflix 79.01 MiB, Prime Video 73.18 MiB, QJY Browser 60.29 MiB, E-POP 45.73 MiB, Google/Katniss 44.15 MiB и YouTube TV 41.07 MiB. Системные Google/MediaTek TV services, Cast, WebView/Trichrome, codecs, Play Store/GMS, DRM/HDCP, DTS, HDMI/CEC, tuner, panel/PQ/AQ и security chain находятся в protected keep-list.
+
+Важно: `pm uninstall --user 0` и `pm disable-user` не уменьшают заводской system image. Для реального уменьшения нужно удалить проверенные файлы из исходной файловой системы, пересобрать ext4 и dynamic `super`, затем пересобрать MStar container и проверить все offsets/hashes. Исходный system.img — 1,766,825,984 bytes, ext4 почти заполнен; после чистки потребуется корректный shrink/repack, а не только удаление пакетов из активного пользователя.
+
+### Два критичных UPDATE-блокера
+
+1. MBOOT содержит Secure Boot/RSA/SHA, а AVB `vbmeta` использует `SHA256_RSA4096`. Доверенный OEM private signing key / подтверждённый update-verifier path не обнаружен. Перепаковка system/super изменит проверяемые digest; не обходить проверку и не публиковать изменённый BIN как flashable.
+2. Исходный MStar `_script.bin` выполняет `mmc erase.p userdata` и не записывает исходный userdata обратно. Заводской USB BIN поэтому очищает пользовательский раздел. Для требуемого in-place UPDATE нужен отдельно проверенный script/container без очистки `/data`, плюс рабочая подпись и recovery.
+
+Дополнительные MStar-разделы `3rd_a`, `3rd_rw`, `tvservice`, `swconfig`, `upgrade` и `linux_rootfs_a` не объявлять мусором по размеру: содержимое/зависимости не классифицированы полностью. `cache` занимает только 73,804 bytes в самом BIN, хотя целевая eMMC allocation — 100 MiB.
 
 ## Статус
 
