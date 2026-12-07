@@ -52,6 +52,8 @@ PROTECTED_PACKAGES = {
 # will be intentionally removed; the resulting image remains unsigned and NOT FLASHABLE.
 # This utility is read-only. Package approvals do not authorize any filesystem mutation.
 
+DEX_ENTRY_RE = re.compile(r"(?:.*/)?classes(?:[2-9]|[1-9][0-9]+)?\.dex")
+
 TEXT_SUFFIXES = {
     ".xml", ".rc", ".conf", ".cfg", ".prop", ".json", ".ini",
     ".kl", ".txt", ".sh", ".mk", ".bp",
@@ -263,7 +265,7 @@ def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]
                 for entry in archive.namelist():
                     try:
                         data = archive.read(entry)
-                        if re.fullmatch(r"(?:.*/)?classes(?:[2-9]|[1-9][0-9]+)?\.dex", entry):
+                        if DEX_ENTRY_RE.fullmatch(entry):
                             for owner, method, value in dex_package_string_methods(data, needles):
                                 rows.append(f"  DEX {entry}: {owner}->{method} const-string {value}")
                         else:
@@ -305,6 +307,10 @@ def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]
         rows.append("  No matching DEX const-string or raw byte occurrence extracted")
     return rows
 
+def format_reference_report(lines: list[str]) -> str:
+    """Join report lines using real newline separators."""
+    return "\n".join(lines)
+
 def write_reference_details(system_root: Path, mount: Path, report: Path,
                             reference_rows: list[tuple[str, str]]) -> None:
     grouped = {}
@@ -321,7 +327,7 @@ def write_reference_details(system_root: Path, mount: Path, report: Path,
         lines.extend(reference_details(source, sorted(packages), mount))
         lines.append("")
     (report / "TRIM_REFERENCE_DETAILS.txt").write_text(
-        "\n".join(lines), encoding="utf-8"
+        format_reference_report(lines) + "\n", encoding="utf-8"
     )
 
 def main() -> int:
