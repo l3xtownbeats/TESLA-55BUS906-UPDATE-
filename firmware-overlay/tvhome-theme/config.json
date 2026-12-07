@@ -1,14 +1,4 @@
 {
-  "dock_apps": [
-    "com.netflix.ninja",
-    "com.google.android.youtube.tv",
-    "com.amazon.amazonvideo.livingroom"
-  ],
-  "library_apps": [
-    "com.netflix.ninja",
-    "com.google.android.youtube.tv",
-    "com.amazon.amazonvideo.livingroom"
-  ],
   "fill_dock": true,
   "columns": 6,
   "rows_below_dock": 0,
