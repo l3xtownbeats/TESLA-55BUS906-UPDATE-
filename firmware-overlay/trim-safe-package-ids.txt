@@ -1,5 +1,6 @@
-# Explicitly owner-approved candidates only; audit/staging does not imply removal authorization.
-# All three remain blocked until dependency and device functional tests pass.
+# Read-only review scope only. These package IDs are reported absent from the live TV.
+# This file selects APKs for static dependency inspection; it does NOT authorize firmware deletion.
+# Physical APK removal remains disabled pending explicit release approval, dependency audit and device tests.
 com.netflix.ninja
 com.amazon.amazonvideo.livingroom
 com.google.android.youtube.tv
