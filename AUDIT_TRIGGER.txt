@@ -8,3 +8,4 @@ Requested read-only INFO remote-key and full TV Settings audit on current S906 f
 2026-12-07: tolerate resource-only APK metadata failures while retaining size/hash/path; capture APK label and version metadata.
 
 2026-12-07: keep directory-usage traversal fail-soft under pipefail and enumerate per-app directories.
+2026-12-07: include read-only signature/filesystem inventory for linux_rootfs_a, 3rd_a, 3rd_rw, tvservice, upgrade, cache and swconfig; do not modify any partition.
