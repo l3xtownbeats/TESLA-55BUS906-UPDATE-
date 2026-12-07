@@ -101,7 +101,7 @@
 | Google Play Store (`com.android.vending`) | СОХРАНИТЬ для установки и обновления пользовательских приложений |
 | LAMPA / ViMu / TorrServe | Не вшивать в system image; это отдельно устанавливаемые пользовательские приложения |
 | CleanYourTV (`com.gathin.tvhome`) | СОХРАНИТЬ и назначить единственным основным HOME; автоматически показывать после загрузочной заставки Android TV |
-| RAM Cleaner MOD v2.0 | СОХРАНИТЬ как обычное пользовательское приложение; первая плитка CleanYourTV (верхний левый угол). Использовать APK из RAM-Cleaner-7; package ID сверить из манифеста самого APK |
+| RAM Cleaner MOD v2.0 (`com.booster.ram.ramcleaner`) | СОХРАНИТЬ как обычное пользовательское приложение в `/data/app`; первая плитка CleanYourTV (верхний левый угол); не запускать автоматически |
 | `com.smartdevice.livetv`, `com.mediatek.tvinput`, `com.mediatek.tv.agent` | СОХРАНИТЬ: критический TV/input/OEM stack |
 | `com.mediatek.tvinputservice.arbitratorservice` | СОХРАНИТЬ: маршрутизация TV input |
 | `com.smartdevice.factory` | СОХРАНИТЬ для диагностики и восстановления; не запускать без необходимости |
@@ -175,7 +175,7 @@ DTS Studio Sound остаётся частью штатного аудиотра
 - Документированный размер release launcher — около 575 KB; plain Java, AndroidX RecyclerView и DynamicAnimation; в README заявлены отсутствие INTERNET permission и фоновых сервисов. Фактический собранный APK всё равно сверять по manifest и размеру.
 - В AndroidManifest у MainActivity есть HOME / DEFAULT / COMMON_HOME и LEANBACK_LAUNCHER intent filters. По назначению это настоящий HOME, а не только ярлык.
 - В проекте есть theme/config механика для dock order, hidden apps, Live TV app, 4–7 плиток в ряду и reduced motion; есть App Library и управление плитками с пульта. Не включать ненужные add-ons.
-- На главном экране порядок и внешний вид строить по эталону владельца: `TESLA-55BUS906/Screenshot_2026-11-28_222216.png`. RAM Cleaner MOD v2.0 — обычное приложение и **первая плитка** (верхний левый угол), не лаунчер. Источник APK: https://github.com/l3xtownbeats/RAM-Cleaner-7/blob/main/RAM%2BCleaner%2Bv2.0%2B%5BMOD%5D.apk. Точный package ID устанавливать из манифеста этого конкретного APK; прежнее предположение `com.booster.ram.ramcleaner` не считать подтверждённым, пока не сверены APK manifest и signer.
+- На главном экране порядок и внешний вид строить по эталону владельца: `TESLA-55BUS906/Screenshot_2026-11-28_222216.png`. RAM Cleaner MOD v2.0 — обычное приложение и **первая плитка** (верхний левый угол), не лаунчер. Источник APK: https://github.com/l3xtownbeats/RAM-Cleaner-7/blob/main/RAM%2BCleaner%2Bv2.0%2B%5BMOD%5D.apk. Package ID подтверждён отчётом GitHub Actions и APK audit: `com.booster.ram.ramcleaner`; размер 45 814 байт, SHA-256 `d128a09aad56b30e96dc86e508ea4e7212ba79320777149aa720b92ea4cbe275`. Подпись установленной на телевизоре копии всё равно сравнить перед обновлением существующего APK.
 - YouTube TV не вшивать по умолчанию; установить отдельно через Play Store при необходимости. LAMPA, ViMu и TorrServe не вшивать.
 
 ### Требуемая последовательность запуска
@@ -227,7 +227,7 @@ DTS Studio Sound остаётся частью штатного аудиотра
 
 | Область | Что делаем | Что не делаем |
 |---|---|---|
-| Launcher / UI | CleanYourTV — единственный основной HOME; статичный тёмный фон, без рекламной ленты, autoplay preview, live wallpaper, blur и тяжёлых виджетов; reduced_motion включить, advanced effects и анимации лаунчера выключить; RAM Cleaner MOD v2.0 — первая плитка | Не заменяем TV input/Settings и не ломаем обработку пульта/HDMI CEC |
+| Launcher / UI | CleanYourTV — единственный основной HOME; статичный тёмный фон, без рекламной ленты, autoplay preview, live wallpaper, blur и тяжёлых виджетов; `reduced_motion=true`, базовые короткие анимации оставить включёнными, `advanced_effects=false`; RAM Cleaner MOD v2.0 — первая плитка | Не заменяем TV input/Settings и не ломаем обработку пульта/HDMI CEC |
 | Android animations | На первичной настройке задать window/transition/animator duration scales = 0.5×; пользователь может менять позже | Не переустанавливать значения при каждой загрузке |
 | Audio / DTS Studio Sound | При первичной настройке Lite установить DTS Studio Sound / объёмный звук в положение ВКЛ по умолчанию, если штатный аудиодрайвер и интерфейс действительно предоставляют эту настройку | Не включать DTS принудительно при каждой загрузке, не сбрасывать пользовательский выбор после UPDATE и не подменять звуковой профиль без согласия пользователя |
 | Background apps | Удаляем подтверждённые promo/demo/booster и лишние автозапускаемые пользовательские приложения; отключаем ненужную синхронизацию штатными средствами | Не отключаем Android System, SystemUI, Package Manager, SettingsProvider, TV API и системные службы |
@@ -348,60 +348,6 @@ Workflow собирает SHA-256, package metadata, permissions, manifest activ
 Затем каждый маршрут проверяется на совместимом резервном устройстве или с восстановимым полным дампом, включая тест сохранения данных и прерывания питания. Если для принятия модифицированных компонентов требуется OEM-подпись, которой у нас нет, не обходить проверку и не выдавать такой пакет за устанавливаемый. Не использовать заводской сброс, очистку EEPROM или пункт Clear all как обязательный шаг после UPDATE: это может противоречить требованию сохранения пользовательской среды.
 
 **Статус:** три точки входа UPDATE зафиксированы как требования релиза. Рабочий UPDATE-контейнер/OTA payload ещё не создан, точные handlers всех трёх путей и возможность OEM-подписи не подтверждены, установка на телевизоре не проверена. До прохождения проверок разрешён аудит и подготовка пакетов; прошивка не запускается автоматически.
-
-
-## 6.4. Профиль минимальной фоновой нагрузки TESLA S906 LITE MAX
-
-Цель — минимальные фоновые RAM/CPU/GPU расходы и наименьший практический размер firmware без потери штатных функций телевизора.
-
-### CleanYourTV — облегчённая конфигурация
-- Использовать upstream launcher build `com.gathin.tvhome`, minSdk 26; не форкать и не добавлять новые разрешения, сеть, аналитику, telemetry или фоновые services.
-- Включить `reduced_motion`; выключить Animations и Advanced effects в настройках лаунчера.
-- Использовать однотонный чёрный/тёмный фон или один статичный лёгкий фон; без ротации обоев, видеофонов, blur, live wallpaper и autoplay превью.
-- Не включать `show_stats`: строка CPU/RAM/storage обновляется, пока HOME на экране, поэтому для минимального idle её оставить выключенной.
-- Не устанавливать необязательные addons/module cards, если пользователь не просил их отдельно.
-- Настроить dock и сетку строго по скриншоту владельца; RAM Cleaner MOD v2.0 — первая плитка.
-- Не добавлять HomeKeyService/Accessibility helper, если HOME, Input, INFO и кнопки штатного пульта работают без него. Upstream предупреждает, что некоторые key helpers отключают повтор удерживаемых кнопок; проверять на реальном пульте.
-
-### Службы, автозапуск и Google
-- Удалить из будущего образа подтверждённые ненужные APK: Netflix и Netflix-only hooks, Prime Video, Sky Local Media, Facebook Watch, Retail Demo/OceanusDemo, EPOP Player, DailyPlay, Live Wallpapers/Backdrop, пользовательские дубли галерей/плееров, рекламные/promotional apps.
-- Отключить Speed Channels, ACR/Google recommendations и рекламные receivers/jobs по фактическому inventory.
-- Dynamic System Updates (`com.android.dynsystem`) отключать только после подтверждения, что этот пакет не является частью штатного OTA/MBOOT/UPDATE DATE пути.
-- По прямому требованию пользователя целевые состояния: Trichrome Library (`com.google.android.trichromelibrary`) — ОТКЛЮЧИТЬ; Google Services Framework (`com.google.android.gsf`) — ОТКЛЮЧИТЬ; Google TTS (`com.google.android.tts`) — ОТКЛЮЧИТЬ. Перед каждым отключением — отдельный пакетный dependency audit и функциональный тест. Особенно GSF: если после отключения перестают работать Play Store, вход/синхронизация GMS или требуемые приложения, зафиксировать несовместимость и не выдавать такую комбинацию как рабочую. Не отключать Google Play Services (`com.google.android.gms`), Play Store (`com.android.vending`), Permission Controller или WebView без отдельного решения и тестов.
-- На реальном телевизоре считывать package ID и component ownership; не подставлять догаданные имена для Facebook Watch, DailyPlay, EPOP и demo apps.
-
-### RAM / CPU / GPU
-- Не запускать RAM Cleaner автоматически; никакой периодической очистки RAM, page cache, системных процессов, zRAM или LMK.
-- Убирать фоновые CPU wakeups только у подтверждённых рекламных/рекомендательных/preload apps; не отключать системные процессы, tuner, TV input, HDMI-CEC, NetworkStack, Bluetooth, audio routing, updater или recovery.
-- GPU снижать через облегчение HOME: статичный фон, reduced motion, выключенные advanced effects, отсутствие blur/video/live wallpaper. Не снижать GPU через удаление Mali-G52, HWC, gralloc, SurfaceFlinger, MediaCodec/OMX или hardware decoder libraries.
-- Не менять governor, CPU/GPU clocks, voltage, DVFS, thermal limits, scheduler, CMA, zRAM или swap без OEM-документации и замеров.
-- Системные анимации задавать однократно при initial setup и не переписывать после пользовательских изменений; оставить 0.5× только как проверяемое стартовое значение, а не постоянный boot script.
-
-### Размер образа
-- В system image удалять только подтверждённые APK и принадлежащие только им ресурсы/odex/vdex/oat; записывать path, size, SHA-256, package ID и reverse dependencies.
-- Не удалять shared libraries, framework jars, permissions, overlays, locales, fonts, codecs или vendor components, если ими пользуется другой package.
-- Не уменьшать partition sizes, не перепаковывать boot/vendor и не менять AVB/verity, подписи или OTA metadata ради нескольких мегабайт.
-- Показать отдельно: суммарный размер исключённых APK, фактическое уменьшение system/product payload, свободное место /data после установки и итоговый UPDATE ZIP/BIN размер. Удаление файла из read-only system partition само по себе не гарантирует такое же увеличение /data.
-- Сохранять пользовательские CleanYourTV data/config/theme и RAM Cleaner app state при in-place UPDATE.
-
-### Профиль загрузки
-1. TESLA boot logo остаётся.
-2. Android TV boot animation остаётся, но измерить и убрать только лишний tail/задержку, если это возможно штатной конфигурацией без повреждения boot flow.
-3. Когда Android завершил нужные framework/TV/network службы, HOME resolver открывает CleanYourTV.
-4. Stock Android TV Home не должен появляться после заставки; отключать его только после успешной HOME handover и cold-boot/reboot tests.
-5. Никакой дополнительный launcher watchdog/cleaner/optimizer service не запускается в фоне.
-
-### Обязательные измерения Stock vs Lite
-На том же Tesla S906, одинаковая сеть, источники и температура, после cold boot и выдержки 5/15 минут:
-- POWER → TESLA logo → конец Android TV animation → CleanYourTV first interactive frame;
-- MemAvailable, PSS CleanYourTV, total PSS idle, zRAM/swap и OOM/LMK;
-- CPU utilization, wakelocks, alarm/job count и wakeup sources;
-- GPU/composition/frame drops, если доступны фактические OEM counters;
-- APK bytes removed, super/system/product image bytes, update payload bytes и свободное /data;
-- D-pad/OK latency, возврат Home, HOME key, INFO→Settings, Live TV, HDMI/CEC, Wi-Fi/BT, USB, DTS, 4K60/HDR, Play Store и OTA checks.
-Никакие проценты «ускорения» или экономии RAM/GPU не заявлять до сравнимых замеров.
-
-**Статус:** оптимизационный профиль задан. Сам APK CleanYourTV ещё должен быть собран/установлен и испытан на Tesla S906; package handover, отключение стокового Home, удаление/отключение системных пакетов и измерения не выполнены только на основании документации upstream.
 
 
 ## 6.4. CleanYourTV и минимальный профиль RAM/CPU/GPU
