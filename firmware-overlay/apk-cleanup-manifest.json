@@ -102,5 +102,224 @@
     "Do not remove/modify Widevine, HDCP, OEM Crypto, certificates, MBOOT/MBOOTBAK, vbmeta, recovery, tvcertificate, tvconfig, FRC, PQ/AQ, EDID, TCON, panel gamma, audio/DTS configuration, HDMI/CEC or tuner stack.",
     "Do not remove the stock Google TV Launcher until CleanYourTV is installed, selected as HOME, cold-boot tested and rollback is proven.",
     "Do not physically delete packages from a production update until reverse-dependency checks and OEM-signature/update-verifier compatibility are proven."
-  ]
+  ],
+  "measured_apk_size_audit": {
+    "source_workflow_run": 47889764926,
+    "source_artifact_id": 16095222396,
+    "total_apk_files_in_inventory": 114,
+    "total_apk_bytes": 1188038113,
+    "units_note": "Byte totals are sums of source APK file sizes, not guaranteed final MStar BIN/RAR size savings.",
+    "remove_after_dependency_audit": {
+      "package_count": 32,
+      "total_bytes": 568922303,
+      "packages": {
+        "com.facebook.katana": {
+          "size_bytes": 2529178,
+          "path": "system/app/FacebookWatch/FacebookWatch.apk"
+        },
+        "com.amazon.amazonvideo.livingroom": {
+          "size_bytes": 76735768,
+          "path": "system/app/PrimeVideo/PrimeVideo.apk"
+        },
+        "com.google.android.play.games": {
+          "size_bytes": 16768650,
+          "path": "system/product/app/PlayGamesPano/PlayGamesPano.apk"
+        },
+        "com.google.android.videos": {
+          "size_bytes": 17549388,
+          "path": "system/product/app/VideosPano/VideosPano.apk"
+        },
+        "com.google.android.youtube.tv": {
+          "size_bytes": 43061032,
+          "path": "system/product/app/YouTubeLeanback/YouTubeLeanback.apk"
+        },
+        "com.google.android.youtube.tvmusic": {
+          "size_bytes": 709789,
+          "path": "system/product/app/YouTubeMusicTVPrebuilt/YouTubeMusicTVPrebuilt.apk"
+        },
+        "com.smartdevice.epopplayer": {
+          "size_bytes": 47947783,
+          "path": "system/app/EPOP/EPOP.apk"
+        },
+        "com.smartdevice.recommendation": {
+          "size_bytes": 7425566,
+          "path": "system/app/DailyPlay/DailyPlay.apk"
+        },
+        "com.qjy.browser": {
+          "size_bytes": 63217109,
+          "path": "system/app/QJYBrowser/QJYBrowser.apk"
+        },
+        "com.Smartdevice.emanual": {
+          "size_bytes": 12330389,
+          "path": "system/app/EManual/EManual.apk"
+        },
+        "com.tianci.localmedia": {
+          "size_bytes": 4438335,
+          "path": "system/product/app/SkyLocalMedia/SkyLocalMedia.apk"
+        },
+        "com.netflix.ninja": {
+          "size_bytes": 82846151,
+          "path": "system/app/Netflix/Netflix.apk"
+        },
+        "com.mstar.netflixobserver": {
+          "size_bytes": 1166368,
+          "path": "system/product/app/MNetflixObserver/MNetflixObserver.apk"
+        },
+        "com.mediatek.partner.netflix": {
+          "size_bytes": 3376489,
+          "path": "system/product/app/NetflixLaunchService/NetflixLaunchService.apk"
+        },
+        "com.google.android.katniss": {
+          "size_bytes": 46295376,
+          "path": "system/product/priv-app/Katniss/Katniss.apk"
+        },
+        "com.smartdevice.tvworkwithalexa": {
+          "size_bytes": 10058858,
+          "path": "system/app/TVWorkWithAlexa/TVWorkWithAlexa.apk"
+        },
+        "com.security.SwaiotTV": {
+          "size_bytes": 88439091,
+          "path": "system/app/SwaiotHome/SwaiotHome.apk"
+        },
+        "com.sky.market": {
+          "size_bytes": 8479029,
+          "path": "system/app/OceanusDemo/OceanusDemo.apk"
+        },
+        "fusion.android.tv.demo": {
+          "size_bytes": 7167222,
+          "path": "system/product/priv-app/RetailDisplay/RetailDisplay.apk"
+        },
+        "com.smartdevice.acr.recommendation": {
+          "size_bytes": 1316958,
+          "path": "system/app/AcrRecommendation/AcrRecommendation.apk"
+        },
+        "com.smartdevice.duplebluetooth": {
+          "size_bytes": 3248075,
+          "path": "system/app/BluetoothAudio/BluetoothAudio.apk"
+        },
+        "com.android.dreams.basic": {
+          "size_bytes": 49895,
+          "path": "system/app/BasicDreams/BasicDreams.apk"
+        },
+        "com.google.android.backdrop": {
+          "size_bytes": 5604083,
+          "path": "system/product/priv-app/Backdrop/Backdrop.apk"
+        },
+        "com.android.htmlviewer": {
+          "size_bytes": 25055,
+          "path": "system/app/HTMLViewer/HTMLViewer.apk"
+        },
+        "com.android.printspooler": {
+          "size_bytes": 851786,
+          "path": "system/app/PrintSpooler/PrintSpooler.apk"
+        },
+        "com.android.wallpaperbackup": {
+          "size_bytes": 20894,
+          "path": "system/app/WallpaperBackup/WallpaperBackup.apk"
+        },
+        "com.google.android.tvrecommendations": {
+          "size_bytes": 6377493,
+          "path": "system/product/priv-app/TVRecommendations/TVRecommendations.apk"
+        },
+        "com.google.android.tv.bugreportsender": {
+          "size_bytes": 2734709,
+          "path": "system/product/app/BugReportSender/BugReportSender.apk"
+        },
+        "com.google.android.sss.authbridge": {
+          "size_bytes": 473434,
+          "path": "system/product/priv-app/SssAuthbridgePrebuilt/SssAuthbridgePrebuilt.apk"
+        },
+        "com.android.deskclock": {
+          "size_bytes": 4614702,
+          "path": "system/product/app/DeskClock/DeskClock.apk"
+        },
+        "com.google.android.feedback": {
+          "size_bytes": 699514,
+          "path": "system/product/priv-app/GoogleFeedback/GoogleFeedback.apk"
+        },
+        "com.liskovsoft.leankeyboard": {
+          "size_bytes": 2364134,
+          "path": "system/app/LeanKeyKeyboard/LeanKeyKeyboard.apk"
+        }
+      }
+    },
+    "remove_after_functional_tests": {
+      "package_count": 11,
+      "total_bytes": 65753152,
+      "packages": {
+        "com.google.android.tts": {
+          "size_bytes": 30105941,
+          "path": "system/product/app/GoogleTTS/GoogleTTS.apk"
+        },
+        "com.google.android.marvin.talkback": {
+          "size_bytes": 24971428,
+          "path": "system/product/app/talkback/talkback.apk"
+        },
+        "com.google.android.tv.remote.service": {
+          "size_bytes": 3716629,
+          "path": "system/product/priv-app/AtvRemoteService/AtvRemoteService.apk"
+        },
+        "com.android.localtransport": {
+          "size_bytes": 29086,
+          "path": "system/priv-app/LocalTransport/LocalTransport.apk"
+        },
+        "com.android.sharedstoragebackup": {
+          "size_bytes": 20894,
+          "path": "system/priv-app/SharedStorageBackup/SharedStorageBackup.apk"
+        },
+        "com.android.providers.userdictionary": {
+          "size_bytes": 33182,
+          "path": "system/priv-app/UserDictionaryProvider/UserDictionaryProvider.apk"
+        },
+        "com.android.companiondevicemanager": {
+          "size_bytes": 54031,
+          "path": "system/app/CompanionDeviceManager/CompanionDeviceManager.apk"
+        },
+        "com.smartdevice.dtv.icast": {
+          "size_bytes": 5626102,
+          "path": "system/app/iCasting_TV/iCasting_TV.apk"
+        },
+        "com.mstar.android.tv.disclaimercustomization": {
+          "size_bytes": 33513,
+          "path": "system/product/app/VendorDisclaimer/VendorDisclaimer.apk"
+        },
+        "com.smartdevice.myapp": {
+          "size_bytes": 1149708,
+          "path": "system/app/MyApp/MyApp.apk"
+        },
+        "android.autoinstalls.config.SW": {
+          "size_bytes": 12638,
+          "path": "system/app/PAI/PAI.apk"
+        }
+      }
+    },
+    "disable_only": {
+      "package_count": 2,
+      "total_bytes": 5509105,
+      "packages": {
+        "com.smartdevice.speedchannels": {
+          "size_bytes": 5471734,
+          "path": "system/app/SpeedChannels/SpeedChannels.apk"
+        },
+        "com.android.dynsystem": {
+          "size_bytes": 37371,
+          "path": "system/priv-app/DynamicSystemInstallationService/DynamicSystemInstallationService.apk"
+        }
+      }
+    },
+    "disable_after_first_setup": {
+      "package_count": 2,
+      "total_bytes": 1352819,
+      "packages": {
+        "com.google.android.onetimeinitializer": {
+          "size_bytes": 163696,
+          "path": "system/product/priv-app/GoogleOneTimeInitializer/GoogleOneTimeInitializer.apk"
+        },
+        "com.google.android.partnersetup": {
+          "size_bytes": 1189123,
+          "path": "system/product/priv-app/GooglePartnerSetup/GooglePartnerSetup.apk"
+        }
+      }
+    }
+  }
 }
