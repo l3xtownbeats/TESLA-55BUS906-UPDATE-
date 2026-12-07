@@ -393,6 +393,90 @@ jobs:
             grep -E 'com\.android\.tv\.settings|com\.medIATEK\.hotkey\.dispatcher|com\.mediatek\.hotkey\.dispatcher' "$WORK/report/APK_PACKAGE_INVENTORY.txt" || true
           } >> "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
 
+      - name: Inventory system and vendor payloads by actual bytes
+        shell: bash
+        run: |
+          set -euxo pipefail
+          WORK="$RUNNER_TEMP/tesla-fw"
+          OUT="$WORK/logical"
+          REPORT="$WORK/report/PARTITION_CONTENT_INVENTORY.txt"
+          mkdir -p "$WORK/content" "$WORK/mount" "$WORK/report"
+          : > "$REPORT"
+          : > "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+
+          for BASE in system vendor; do
+            IMG="$OUT/$BASE.img"
+            test -s "$IMG"
+            MNT="$WORK/content/$BASE"
+            mkdir -p "$MNT"
+            FTYPE="$(file -b "$IMG" 2>&1 || true)"
+            {
+              echo "=== $BASE image ==="
+              stat -c '%n %s bytes' "$IMG"
+              sha256sum "$IMG"
+              echo "file: $FTYPE"
+              echo
+            } | tee -a "$REPORT"
+
+            MOUNTED=0
+            if grep -qi 'ext[234] filesystem' <<< "$FTYPE"; then
+              sudo e2fsck -fn "$IMG" > "$WORK/report/$BASE-e2fsck.txt" 2>&1 || true
+              if sudo mount -t ext4 -o loop,ro,noload "$IMG" "$MNT" 2>> "$REPORT"; then
+                MOUNTED=1
+              else
+                echo "mount failed; trying read-only debugfs rdump" | tee -a "$REPORT"
+                if debugfs -R "rdump / $MNT" "$IMG" >> "$REPORT" 2>&1; then MOUNTED=2; fi
+              fi
+            elif grep -qi 'EROFS' <<< "$FTYPE"; then
+              if fsck.erofs --extract="$MNT" "$IMG" >> "$REPORT" 2>&1; then MOUNTED=2; fi
+            elif grep -qi 'squashfs' <<< "$FTYPE"; then
+              if sudo mount -t squashfs -o loop,ro "$IMG" "$MNT" 2>> "$REPORT"; then MOUNTED=1; fi
+            fi
+
+            if (( MOUNTED == 0 )); then
+              echo "ERROR: could not mount/extract $BASE; APK inventory is incomplete." | tee -a "$REPORT"
+              exit 30
+            fi
+
+            {
+              echo "=== $BASE directory usage (largest top-level directories) ==="
+              du -x -h -d 2 "$MNT" 2>/dev/null | sort -h | tail -n 80
+              echo
+              echo "=== $BASE APK inventory (package, bytes, sha256, path) ==="
+            } | tee -a "$REPORT"
+
+            while IFS= read -r -d '' APK; do
+              PKG="$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+              [[ -n "$PKG" ]] || continue
+              SIZE="$(stat -c '%s' "$APK")"
+              HASH="$(sha256sum "$APK" | awk '{print $1}')"
+              REL="$(realpath --relative-to="$MNT" "$APK")"
+              printf '%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$PKG" "$HASH" "$BASE" "$REL" >> "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+              printf '%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$PKG" "$HASH" "$BASE" "$REL" | tee -a "$REPORT"
+            done < <(find "$MNT" -type f -iname '*.apk' -print0)
+
+            if (( MOUNTED == 1 )); then
+              sudo umount "$MNT" 2>/dev/null || true
+            fi
+          done
+
+          sort -nr -o "$WORK/report/APK_PACKAGE_INVENTORY.txt" "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+          COUNT="$(wc -l < "$WORK/report/APK_PACKAGE_INVENTORY.txt")"
+          echo "APK_COUNT=$COUNT" | tee -a "$REPORT"
+          if (( COUNT == 0 )); then
+            echo "ERROR: zero APKs discovered; refusing a false-positive inventory." | tee -a "$REPORT"
+            exit 31
+          fi
+
+          {
+            echo
+            echo "=== Top 50 APKs by installed file size ==="
+            head -n 50 "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+          } | tee -a "$REPORT"
+
+          echo
+          echo "PASS: actual APK inventory contains $COUNT packages."
+
       - name: Audit board, panel and certificate references in vendor
         shell: bash
         continue-on-error: true
@@ -459,7 +543,7 @@ jobs:
           path: ${{ runner.temp }}/tesla-fw/report/
           if-no-files-found: warn
           retention-days: 14
-validate-optional-cleaner-policy:
+  validate-optional-cleaner-policy:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
