@@ -101,6 +101,12 @@ jobs:
           assert cfg.get("ambient_glow") is False
           assert cfg.get("wallpaper") is False
           assert cfg.get("show_stats") is False
+          assert cfg.get("app_glow") is False
+          assert cfg.get("clock_glow") is False
+          assert cfg.get("clock_wallpaper") is False
+          assert cfg.get("dock_band") is False
+          assert cfg.get("fade_rows") is False
+          assert cfg.get("glass_style") == "rim"
           assert cfg.get("live_tv_package") == "com.smartdevice.livetv"
           assert "hidden_apps" not in cfg
           apk = Path("firmware-overlay/RAMCleaner/RAMCleaner.apk")
