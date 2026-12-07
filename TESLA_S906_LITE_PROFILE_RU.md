@@ -85,6 +85,62 @@
 | `com.mstar.android.tv.disclaimercustomization` | СОХРАНИТЬ до отдельного подтверждения, что региональные/сертификационные экраны не зависят от него |
 
 
+
+## 4.1. Базовый список приложений и служб, которые остаются в Lite MAX
+
+Этот список собран по APK inventory заводских `system/vendor` разделов и подтверждённым требованиям пользовательской конфигурации. Это целевой состав после оптимизации, а не утверждение, что Lite MAX уже собрана или установлена.
+
+### Интерфейс и приложения пользователя
+
+| Назначение | Пакет / компонент | Решение |
+|---|---|---|
+| Основной домашний экран | CleanYourTV — `com.gathin.tvhome/.MainActivity` | СОХРАНИТЬ текущую работающую пользовательскую установку, данные и настройки; основной HOME |
+| Очистка памяти | `com.booster.ram.ramcleaner` | СОХРАНИТЬ как обычное удаляемое приложение в `/data/app`; первая плитка CleanYourTV |
+| Полные настройки телевизора | `com.android.tv.settings` | СОХРАНИТЬ; не подменять урезанным быстрым меню |
+| Системный интерфейс | `com.android.systemui` | СОХРАНИТЬ |
+| Магазин приложений | `com.android.vending` | СОХРАНИТЬ Google Play Store |
+| Prime Video | `com.amazon.amazonvideo.livingroom` | СОХРАНИТЬ, если пакет присутствует; не запускать автоматически |
+| Локальное USB-медиа | `com.tianci.localmedia` | ОСТАВИТЬ как единственный штатный локальный медиаплеер, если проверка подтверждает воспроизведение USB-медиа; дублирующие плееры удалить |
+| Google TV Launcher | `com.google.android.tvlauncher` | ОСТАВИТЬ только как системный fallback; не назначать HOME поверх CleanYourTV |
+
+YouTube TV (`com.google.android.youtube.tv`) не включать в Lite system image по умолчанию. Пользователь сможет установить его отдельно через Play Store. LAMPA, ViMu и TorrServe также не вшивать в системный образ.
+
+### ТВ, пульт, экран, звук и подключения
+
+Сохранить следующие заводские компоненты, обнаруженные в inventory, после проверки точных зависимостей:
+- Live TV и ТВ-службы: `com.smartdevice.livetv`, `com.mediatek.tvinput`, `com.mediatek.tv.agent`, `com.mediatek.tvinputservice.arbitratorservice`, `com.mediatek.wwtv.setupwizard`.
+- Пульт и клавиши: `com.mediatek.hotkey.dispatcher`, Android Input Devices; назначение INFO на полные TV Settings реализовать через фактический штатный key dispatch.
+- Экран/OEM: `com.mediatek.OledFuctionService`, действующие TV resource overlays, `com.mstar.android.tv.disclaimercustomization`.
+- Звук и Bluetooth: штатные audio HAL/DSP/DTS-компоненты и `com.smartdevice.duplebluetooth`, если он является OEM-мостом Bluetooth Audio.
+- Сеть: Android NetworkStack, `com.mediatek.network`, Wi-Fi/Bluetooth/Ethernet и `com.smartdevice.firewall`.
+- Дополнительные ТВ-подключения: `com.smartdevice.dtv.icast` для casting, если проверка подтверждает его назначение; `com.smartdevice.factory` оставить для диагностики и восстановления.
+
+### Android и Google-службы, которые остаются
+
+Сохранить Android Framework/ART, SystemUI, Package Manager, Permission Controller, SettingsProvider, системные провайдеры TV/Media/Downloads/External Storage, Android Bluetooth/Input Devices, NetworkStack, Captive Portal, KeyChain/CertInstaller, backup/restore providers, а также:
+- Google Play Services `com.google.android.gms` и Google Services Framework `com.google.android.gsf`;
+- Google Ext Services/Shared, WebView и Trichrome Library;
+- Google TV Remote Service, TV Framework Package Stubs;
+- системную клавиатуру, TTS и accessibility-компоненты;
+- MediaCodec/OMX, audio/video services, DRM/Widevine/HDCP и OEM crypto;
+- полный vendor HAL, USB/HDMI/CEC, tuner, display/PQ/AQ и panel stack.
+
+DTS Studio Sound остаётся частью штатного аудиотракта и включается по умолчанию только при первичной настройке; после изменения пользователем его выбор не перезаписывается.
+
+### Не остаются в Lite MAX
+
+После read-only dependency audit удалить или отключить:
+- Netflix APK и Netflix-only hooks;
+- Facebook Watch, retail/demo приложения, рекламные магазины и промо-APK;
+- Speed Channels (отключить);
+- рекомендации/контентные ленты: `com.smartdevice.recommendation`, `com.smartdevice.acr.recommendation`, `com.google.android.tvrecommendations` — отключить или удалить после проверки зависимости лаунчера;
+- Live Wallpaper/Backdrop и лишние screensaver-компоненты;
+- дублирующие EPOP/галереи/музыкальные приложения;
+- ненужные фоновые пользовательские приложения, игры, рекламные receivers/jobs и автозапускаемые промо-сервисы.
+
+Не удалять Google Services Framework, WebView, Play Services, codecs, system providers или OEM TV services только из-за наличия фоновой активности. Каждый фактический APK deletion фиксировать по package ID, пути, SHA-256, зависимостям и результату теста.
+
+
 ## 5.1. RAM Cleaner и главный экран — обязательное пользовательское требование
 
 Сохранить APK `com.booster.ram.ramcleaner` из отдельного репозитория RAM-Cleaner-7:
