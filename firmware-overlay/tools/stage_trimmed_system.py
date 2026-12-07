@@ -123,6 +123,14 @@ def contains_any_in_archive(path: Path, needles: list[bytes]) -> list[bytes]:
                 break
     return sorted(found)
 
+def scan_package_file(path: Path, needles: list[bytes]) -> list[bytes]:
+    """Fail closed for malformed ZIP-based APK/JAR files; scan archive members."""
+    if path.suffix.lower() in {".apk", ".jar", ".zip"}:
+        if not zipfile.is_zipfile(path):
+            raise RuntimeError(f"Expected a readable ZIP/APK/JAR archive: {path}")
+        return contains_any_in_archive(path, needles)
+    return contains_any(path, needles)
+
 def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
     value = 0
     shift = 0
@@ -467,12 +475,7 @@ def main() -> int:
         try:
             if path.stat().st_size > 512 * 1024 * 1024:
                 continue
-            if path.suffix.lower() in {".apk", ".jar", ".zip"}:
-                if not zipfile.is_zipfile(path):
-                    raise RuntimeError(f"Expected a readable ZIP/APK/JAR archive: {path}")
-                hits = contains_any_in_archive(path, needles)
-            else:
-                hits = contains_any(path, needles)
+            hits = scan_package_file(path, needles)
         except (OSError, zipfile.BadZipFile):
             continue
         for hit in hits:
