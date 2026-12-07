@@ -90,5 +90,12 @@
     "require_readback": true,
     "require_single_device_serial": true,
     "require_android_api_29": true
-  }
+  },
+  "protected_untouched": [
+    {
+      "package": "com.android.dynsystem",
+      "name": "Dynamic System Updates",
+      "reason": "Not part of the nine-package disable decision; keep enabled and preserve the APK."
+    }
+  ]
 }
