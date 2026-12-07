@@ -4,6 +4,7 @@
 Исходный MStar BIN SHA-256: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd`  
 Источник Package ID/path: артефакт `TESLA-S906-firmware-audit`, workflow run #21, ветка `lite-firmware-audit`.  
 Статус: **матрица очистки и контрольный allowlist; это ещё не изменённый и не подписанный firmware image.**
+Машиночитаемый список пакетов для будущей проверки и оценки размера: `firmware-overlay/apk-cleanup-manifest.json`.
 
 ## Правило
 
