@@ -103,6 +103,35 @@
 - Новый CI inventory добавляет реальные bytes, SHA-256 и source path на каждый APK и directory-usage summary. Не публиковать оценку экономии до получения этого отчёта.
 - Сжатие удаления APK из ext4 внутри неизменного logical partition уменьшает занятые данные и потенциально размер сжатого архива, но само по себе **не уменьшает размер выделенного logical partition**. Чтобы реально уменьшить размер firmware payload, нужно безопасно пересобрать filesystem / super layout и MStar container.
 
+## Другие крупные разделы MStar — аудит содержимого обязателен
+
+`unixtract` извлёк следующие отдельные бинарные разделы. Размеры ниже — размеры извлечённых файлов, не доказательство занимаемого файлами пространства или возможности удаления.
+
+| Раздел | Размер | Текущее решение |
+|---|---:|---|
+| `super.bin` | 2,150,629,376 bytes | Содержит Android `system` и `vendor`; не удалять |
+| `3rd_rw.bin` | 157,286,400 bytes | Не классифицирован; исследовать read-only |
+| `tvservice.bin` | 146,800,640 bytes | Сохранить до проверки состава TV service/input/tuner |
+| `3rd_a.bin` | 125,829,120 bytes | Не классифицирован; исследовать read-only |
+| `cache.bin` | 104,857,600 bytes | Проверить формат и роль в update; не очищать по имени |
+| `swconfig.bin` | 104,857,600 bytes | Сохранить до проверки board/panel/PQ/AQ/EDID/config |
+| `upgrade.bin` | 209,715,200 bytes | Сохранить: раздел может участвовать в MStar UPDATE/recovery |
+| `linux_rootfs_a.bin` | 89,128,960 bytes | Не классифицирован; проверить init, drivers, scripts и dependencies |
+| `recovery.bin` | 29,360,128 bytes | Сохранить |
+| `boot.bin` | 20,971,520 bytes | Сохранить |
+| `metadata.bin` | 16,777,216 bytes | Сохранить; Android metadata/partition state |
+| `dtbo.bin` | 8,388,608 bytes | Сохранить; device-tree overlays |
+| `factory_a.bin` | 5,242,880 bytes | Сохранить; factory data/identity/config |
+| `optee.bin` | 2,188,784 bytes | Сохранить; trusted execution environment |
+| `frc.bin` | 577,552 bytes | Сохранить; video frame-rate conversion path, не трогать при проверке MEMC |
+| `RTPM.bin` | 65,536 bytes | Сохранить до идентификации |
+| `armfw.bin` | 62,560 bytes | Сохранить до идентификации |
+| `_mmc_boot.bin` | 212,992 bytes | Сохранить; boot chain |
+| `MBOOT.bin` / `MBOOTBAK.bin` | по 3,061,175 bytes | Сохранить; bootloader / recovery |
+| `vbmeta.bin` / `vbmeta_system.bin` | 8,192 / 4,096 bytes | Сохранить; AVB verification |
+
+Перед любым уменьшением `3rd_a`, `3rd_rw`, `linux_rootfs_a`, `tvservice`, `swconfig`, `upgrade` и `cache` необходимо определить формат, извлечь список файлов/сервисов read-only, разобрать команды из MStar update script и проверить обращения из MBOOT/Android. Пока эти разделы не классифицированы, они не включаются в список удалений.
+
 ## Release gate
 
 Заводской BIN — MStar `SW4H`, содержит `MBOOT`, `MBOOTBAK`, `vbmeta`, `vbmeta_system`, `tvconfig`, `tvcertificate` и динамические system/vendor partitions. Read-only аудит обнаружил Secure Boot / RSA / SHA / AVB verification symbols; `vbmeta` использует `SHA256_RSA4096` с fingerprint встроенного публичного ключа `2597c218aae470a130f61162feaae70afd97f011`. Проверка встроенной подписи структуры vbmeta прошла, но проверка descriptors завершилась ошибкой; это не доказывает OEM trust. Подтверждённого OEM private signing key в ветке нет.
