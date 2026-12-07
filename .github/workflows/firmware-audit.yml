@@ -8,6 +8,7 @@ on:
       - 'MstarUpgrade_no_tvcertificatetvconfig_20220601.part*.rar'
       - 'part*.rar'
       - 'AUDIT_TRIGGER.txt'
+      - '.github/workflows/firmware-audit.yml'
   workflow_dispatch:
 
 permissions:
@@ -656,3 +657,219 @@ jobs:
           print("PASS: installer inspects package state but never installs or restores it.")
           PY
 
+  inspect-content:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout firmware volumes
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install read-only inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y 7zip 7zip-rar file xxd cargo clang make e2fsprogs erofs-utils squashfs-tools android-sdk-libsparse-utils binutils python3 unzip aapt
+
+      - name: Validate and extract original MStar archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="MstarUpgrade_no_tvcertificatetvconfig_20220601"
+          WORK="$RUNNER_TEMP/tesla-content"
+          mkdir -p "$WORK/source" "$WORK/extracted" "$WORK/partitions" "$WORK/filesystems" "$WORK/report"
+          for n in $(seq -f "%03g" 1 37); do
+            canonical="$BASE.part$n.rar"
+            alias="part$n.rar"
+            if [[ ! -s "$canonical" && -s "$alias" ]]; then cp "$alias" "$canonical"; fi
+            test -s "$canonical" || { echo "Missing archive volume: $canonical"; exit 2; }
+            stat -c '%n %s' "$canonical" >> "$WORK/report/source-volumes.txt"
+            sha256sum "$canonical" >> "$WORK/report/source-volumes.sha256"
+          done
+          7z t "$BASE.part001.rar" | tee "$WORK/report/archive-test.txt"
+          7z x "$BASE.part001.rar" -o"$WORK/extracted" -y | tee "$WORK/report/archive-extract.txt"
+          BIN="$(find "$WORK/extracted" -type f -iname '*.bin' -size +1M | sort | head -n 1)"
+          test -s "$BIN" || { echo "MStar BIN not found"; exit 3; }
+          cp "$BIN" "$WORK/partitions/MstarUpgrade_original.bin"
+          sha256sum "$BIN" | tee "$WORK/report/source-bin.sha256"
+          file "$BIN" | tee "$WORK/report/source-bin.file"
+          echo "$WORK" > "$RUNNER_TEMP/tesla-content-workdir.txt"
+
+      - name: Extract raw MStar payloads and Android logical partitions
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$(cat "$RUNNER_TEMP/tesla-content-workdir.txt")"
+          BIN="$WORK/partitions/MstarUpgrade_original.bin"
+          UNIXTRACT="$RUNNER_TEMP/unixtract"
+          git clone --depth 1 https://github.com/theubusu/unixtract.git "$UNIXTRACT"
+          cargo build --release --manifest-path "$UNIXTRACT/Cargo.toml"
+          mkdir -p "$WORK/partitions/unixtract"
+          "$UNIXTRACT/target/release/unixtract" -o dump_dec_hdrs "$BIN" "$WORK/partitions/unixtract" | tee "$WORK/report/unixtract.txt"
+
+          echo "=== Payload partitions ===" > "$WORK/report/partition-sizes.txt"
+          find "$WORK/partitions/unixtract" -maxdepth 1 -type f -printf '%f\t%s bytes\n' | sort -k2,2nr >> "$WORK/report/partition-sizes.txt"
+          find "$WORK/partitions/unixtract" -maxdepth 1 -type f -print0 | while IFS= read -r -d '' f; do
+            printf '%s\t' "$(basename "$f")"
+            file -b "$f"
+          done > "$WORK/report/partition-types.txt"
+
+          SUPER="$WORK/partitions/unixtract/super.bin"
+          test -s "$SUPER" || { echo "super.bin not found"; exit 4; }
+          LPT="$RUNNER_TEMP/android-lptools"
+          git clone --depth 1 --branch android-14 https://github.com/itsNileshHere/android-lptools.git "$LPT"
+          sed -i '/^#include <map>/i #include <algorithm>' "$LPT/lib/liblp/utility.cpp"
+          (cd "$LPT" && bash ./make.sh) 2>&1 | tee "$WORK/report/lptools-build.txt"
+          "$LPT/bin/lpdump" "$SUPER" > "$WORK/report/lpdump.txt"
+          mkdir -p "$WORK/partitions/logical"
+          "$LPT/bin/lpunpack" "$SUPER" "$WORK/partitions/logical" 2>&1 | tee "$WORK/report/lpunpack.txt"
+          find "$WORK/partitions/logical" -maxdepth 1 -type f -printf '%f\t%s bytes\n' | sort -k2,2nr >> "$WORK/report/partition-sizes.txt"
+
+      - name: Extract filesystems without modifying source images
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$(cat "$RUNNER_TEMP/tesla-content-workdir.txt")"
+          mkdir -p "$WORK/filesystems"
+          : > "$WORK/report/filesystem-extraction.txt"
+
+          while IFS= read -r -d '' IMG; do
+            NAME="$(basename "$IMG")"
+            BASE="$(echo "$NAME" | sed 's/\.[^.]*$//')"
+            DEST="$WORK/filesystems/$BASE"
+            mkdir -p "$DEST"
+            SRC="$IMG"
+            INFO="$(file -b "$SRC" 2>/dev/null || true)"
+            echo "=== $NAME ($INFO) ===" | tee -a "$WORK/report/filesystem-extraction.txt"
+
+            if grep -qi 'Android sparse image' <<< "$INFO"; then
+              command -v simg2img >/dev/null 2>&1 || { echo "simg2img unavailable" | tee -a "$WORK/report/filesystem-extraction.txt"; continue; }
+              RAW="$WORK/partitions/$BASE.raw.img"
+              simg2img "$SRC" "$RAW"
+              SRC="$RAW"
+              INFO="$(file -b "$SRC" 2>/dev/null || true)"
+              echo "Converted sparse image: $INFO" | tee -a "$WORK/report/filesystem-extraction.txt"
+            fi
+
+            OK=0
+            if grep -qi 'EROFS' <<< "$INFO"; then
+              if fsck.erofs --extract="$DEST" "$SRC" >> "$WORK/report/filesystem-extraction.txt" 2>&1; then OK=1; fi
+            elif grep -qi 'squashfs' <<< "$INFO"; then
+              if unsquashfs -no-progress -d "$DEST" "$SRC" >> "$WORK/report/filesystem-extraction.txt" 2>&1; then OK=1; fi
+            elif grep -qi 'ext[234] filesystem' <<< "$INFO"; then
+              if debugfs -R "rdump / $DEST" "$SRC" >> "$WORK/report/filesystem-extraction.txt" 2>&1; then OK=1; fi
+              if [[ "$OK" -ne 1 ]]; then
+                if sudo mount -o loop,ro,noload "$SRC" "$DEST" 2>> "$WORK/report/filesystem-extraction.txt"; then
+                  OK=1
+                  sudo find "$DEST" -xdev -type f -printf '%p\t%s\n' >> "$WORK/report/filesystem-extraction.txt" || true
+                  sudo umount "$DEST" || true
+                fi
+              fi
+            else
+              if 7z x "$SRC" "-o$DEST" -y >> "$WORK/report/filesystem-extraction.txt" 2>&1; then
+                if find "$DEST" -type f -print -quit | grep -q .; then OK=1; fi
+              fi
+            fi
+
+            if [[ "$OK" -eq 1 ]]; then
+              echo "EXTRACTED=$BASE" | tee -a "$WORK/report/filesystem-extraction.txt"
+            else
+              echo "OPAQUE_OR_UNSUPPORTED=$BASE" | tee -a "$WORK/report/filesystem-extraction.txt"
+              rmdir "$DEST" 2>/dev/null || true
+            fi
+          done < <(find "$WORK/partitions/unixtract" "$WORK/partitions/logical" -maxdepth 1 -type f -print0)
+
+      - name: Inventory packages and largest files
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$(cat "$RUNNER_TEMP/tesla-content-workdir.txt")"
+          ROOT="$WORK/filesystems"
+          REPORT="$WORK/report"
+          python3 - "$ROOT" "$REPORT" <<'PY'
+          import hashlib, json, re, subprocess, sys
+          from pathlib import Path
+          root, report = Path(sys.argv[1]), Path(sys.argv[2])
+          report.mkdir(parents=True, exist_ok=True)
+          apk_rows, file_rows = [], []
+          rules = [
+            ("REMOVE_BY_USER_DECISION", re.compile(r"^(com\.netflix\.ninja|com\.mstar\.netflixobserver|com\.mediatek\.partner\.netflix)$", re.I)),
+            ("REMOVE_AFTER_DEPENDENCY_AUDIT", re.compile(r"(facebook|primevideo|amazonvideo|playgames|playmovies|youtube|epop|dailyplay|qjy|emanual|oceanus.*(demo|market|media)|swaiot|retaildemo|recommend|speedchannels|backdrop|htmlviewer)", re.I)),
+            ("DISABLE_ONLY_UNTIL_OTA_DEPENDENCY_PROVEN", re.compile(r"^(com\.android\.dynsystem|com\.smartdevice\.speedchannels)$", re.I)),
+          ]
+          for p in root.rglob("*"):
+            if not p.is_file(): continue
+            try:
+              size=p.stat().st_size
+              rel=str(p.relative_to(root))
+              file_rows.append((size,rel))
+            except OSError: continue
+            if p.suffix.lower() != ".apk": continue
+            out=subprocess.run(["aapt","dump","badging",str(p)],text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL).stdout
+            m=re.search(r"^package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'",out,re.M)
+            if not m: continue
+            label=re.search(r"^application-label:'(.*)'$",out,re.M)
+            row={"package":m.group(1),"versionCode":m.group(2),"versionName":m.group(3),"label":label.group(1) if label else "","size_bytes":size,"path":rel,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
+            for group,pattern in rules:
+              if pattern.search(row["package"]): row["candidate_class"]=group; break
+            apk_rows.append(row)
+          apk_rows.sort(key=lambda x:x["size_bytes"],reverse=True)
+          file_rows.sort(reverse=True)
+          (report/"APK_PACKAGE_INVENTORY.json").write_text(json.dumps(apk_rows,ensure_ascii=False,indent=2),encoding="utf-8")
+          (report/"APK_PACKAGE_INVENTORY.tsv").write_text("package\tlabel\tversionCode\tversionName\tsize_bytes\tpartition/path\tsha256\tcandidate_class\n"+"\n".join("\t".join(str(a.get(k,"")) for k in ("package","label","versionCode","versionName","size_bytes","path","sha256","candidate_class")) for a in apk_rows)+"\n",encoding="utf-8")
+          (report/"LARGEST_FILES.tsv").write_text("size_bytes\tpath\n"+"\n".join(f"{n}\t{p}" for n,p in file_rows[:500])+"\n",encoding="utf-8")
+          lines=["# TESLA S906 — size and debloat audit","",f"Extracted APKs with package metadata: {len(apk_rows)}","## Largest APKs",""]
+          for a in apk_rows[:100]:
+            lines.append(f"- {a['size_bytes']:,} bytes — {a['package']} — {a['label']} — {a['path']} — {a.get('candidate_class','KEEP_OR_REVIEW')}")
+          lines += ["","## Removal safety","",
+          "- Netflix-specific packages are the only unconditional removals from the user's list; keep Widevine, HDCP, OEM crypto and device certificates.",
+          "- Promotional apps, demo packages, duplicate players and recommendation services require reverse-dependency checks before physical deletion.",
+          "- Android OTA/Dynamic System Update and all MBOOT/recovery/security components remain until the native update path is fully mapped.",
+          "- This report is a read-only inventory, not proof that any package is safe to remove.",
+          "","Preserve board/panel identity, tvcertificate, tvconfig, panel/PQ/AQ/EDID calibration and /data."]
+          (report/"TRIM_CANDIDATES_RU.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
+          with (report/"PARTITION_USAGE.tsv").open("w",encoding="utf-8") as o:
+            o.write("partition\tbytes\tfiles\n")
+            for part in sorted(root.iterdir()):
+              if part.is_dir():
+                fs=[x for x in part.rglob("*") if x.is_file()]
+                o.write(f"{part.name}\t{sum(x.stat().st_size for x in fs)}\t{len(fs)}\n")
+          print(f"Inventoried {len(apk_rows)} APK packages and {len(file_rows)} files.")
+          PY
+
+          {
+            echo "=== Original MStar archive ==="
+            cat "$WORK/report/source-bin.file"
+            cat "$WORK/report/source-bin.sha256"
+            echo
+            echo "=== Raw partition sizes ==="
+            cat "$WORK/report/partition-sizes.txt"
+            echo
+            echo "=== Raw partition types ==="
+            cat "$WORK/report/partition-types.txt"
+            echo
+            echo "=== Filesystem extraction summary ==="
+            grep -E '^=== |^EXTRACTED=|^OPAQUE_OR_UNSUPPORTED=' "$WORK/report/filesystem-extraction.txt" || true
+            echo
+            echo "=== Partition usage ==="
+            cat "$WORK/report/PARTITION_USAGE.tsv"
+            echo
+            echo "=== APK inventory ==="
+            cat "$WORK/report/APK_PACKAGE_INVENTORY.tsv"
+            echo
+            echo "=== Largest file paths ==="
+            head -n 120 "$WORK/report/LARGEST_FILES.tsv"
+          } > "$REPORT/FIRMWARE_CONTENT_AUDIT_RU.md"
+
+          echo "Audit completed read-only: no firmware image, APK, MBOOT, certificate, configuration or calibration data was modified." > "$REPORT/READ_ONLY_NOTICE.txt"
+
+      - name: Upload full firmware content audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-full-firmware-content-audit
+          path: \${{ runner.temp }}/tesla-content/report/
+          if-no-files-found: error
+          retention-days: 30
