@@ -1,0 +1,121 @@
+name: TESLA S906 feature-preserving trim staging
+
+on:
+  push:
+    branches:
+      - lite-firmware-audit
+    paths:
+      - 'MstarUpgrade_no_tvcertificatetvconfig_20220601.part*.rar'
+      - 'part*.rar'
+      - 'firmware-overlay/tools/stage_trimmed_system.py'
+      - 'firmware-overlay/trim-safe-package-ids.txt'
+      - 'firmware-overlay/apk-cleanup-manifest.json'
+      - 'firmware-overlay/FUNCTIONALITY_PRESERVATION_MATRIX_RU.md'
+      - '.github/workflows/tesla-feature-preserving-trim.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout firmware source and trim policy
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install firmware inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip 7zip-rar cargo file xxd e2fsprogs unzip aapt
+
+      - name: Validate source archive and original MStar BIN
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="MstarUpgrade_no_tvcertificatetvconfig_20220601"
+          WORK="$RUNNER_TEMP/tesla-trim"
+          mkdir -p "$WORK/extracted" "$WORK/unixtract" "$WORK/logical" "$WORK/mount" "$WORK/report"
+          for n in $(seq -f "%03g" 1 37); do
+            f="$BASE.part$n.rar"
+            [[ -s "$f" ]] || { [[ -s "part$n.rar" ]] && continue; echo "Missing $f"; exit 2; }
+          done
+          FIRST="$BASE.part001.rar"
+          [[ -s "$FIRST" ]] || FIRST="part001.rar"
+          7z t "$FIRST" | tee "$WORK/report/ARCHIVE_TEST.txt"
+          7z x "$FIRST" -o"$WORK/extracted" -y | tee "$WORK/report/ARCHIVE_EXTRACT.txt"
+          mapfile -t bins < <(find "$WORK/extracted" -type f \( -iname 'MstarUpgrade.bin' -o -iname '*.bin' \) -size +1M | sort)
+          [[ "${#bins[@]}" -gt 0 ]] || { echo "No MStar BIN"; exit 3; }
+          BIN="${bins[0]}"
+          ACTUAL="$(sha256sum "$BIN" | awk '{print $1}')"
+          EXPECTED="7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd"
+          [[ "$ACTUAL" == "$EXPECTED" ]] || { echo "Unexpected source hash $ACTUAL"; exit 4; }
+          echo "$BIN" > "$WORK/mstar-bin-path.txt"
+          echo "Source MStar BIN SHA-256: $ACTUAL" | tee "$WORK/report/SOURCE_HASH.txt"
+
+      - name: Extract MStar partitions and Android logical system
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/tesla-trim"
+          BIN="$(cat "$WORK/mstar-bin-path.txt")"
+          git clone --depth 1 https://github.com/theubusu/unixtract.git "$WORK/unixtract-src"
+          cargo build --release --manifest-path "$WORK/unixtract-src/Cargo.toml"
+          "$WORK/unixtract-src/target/release/unixtract" -o dump_dec_hdrs "$BIN" "$WORK/unixtract"
+          SUPER="$WORK/unixtract/super.bin"
+          test -s "$SUPER"
+          git clone --depth 1 --branch android-14 https://github.com/itsNileshHere/android-lptools.git "$WORK/lptools"
+          sed -i '/^#include <map>/i #include <algorithm>' "$WORK/lptools/lib/liblp/utility.cpp"
+          (cd "$WORK/lptools" && bash ./make.sh) 2>&1 | tee "$WORK/report/LPT_BUILD.txt"
+          "$WORK/lptools/bin/lpdump" "$SUPER" > "$WORK/report/LPDUMP_ORIGINAL.txt"
+          "$WORK/lptools/bin/lpunpack" "$SUPER" "$WORK/logical" 2>&1 | tee "$WORK/report/LPUNPACK.txt"
+          SYSTEM="$WORK/logical/system.img"
+          test -s "$SYSTEM"
+          cp --reflink=auto "$SYSTEM" "$WORK/system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img"
+          sha256sum "$SYSTEM" "$WORK/system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img" > "$WORK/report/SYSTEM_HASHES_BEFORE.txt"
+
+      - name: Check filesystem and stage only reviewed non-feature packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/tesla-trim"
+          IMAGE="$WORK/system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img"
+          MOUNT="$WORK/mount"
+          sudo e2fsck -fn "$IMAGE" | tee "$WORK/report/E2FSCK_BEFORE.txt"
+          sudo mount -t ext4 -o loop,rw "$IMAGE" "$MOUNT"
+          trap 'sudo umount "$MOUNT" 2>/dev/null || true' EXIT
+          python3 firmware-overlay/tools/stage_trimmed_system.py \
+            --mount "$MOUNT" \
+            --manifest firmware-overlay/apk-cleanup-manifest.json \
+            --safe-list firmware-overlay/trim-safe-package-ids.txt \
+            --report-dir "$WORK/report/trim" \
+            --apply
+          sudo umount "$MOUNT"
+          trap - EXIT
+          sudo e2fsck -fn "$IMAGE" | tee "$WORK/report/E2FSCK_AFTER.txt"
+          sha256sum "$IMAGE" | tee "$WORK/report/SYSTEM_HASH_AFTER.txt"
+          cp "$IMAGE" "$GITHUB_WORKSPACE/system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img"
+          cp -a "$WORK/report" "$GITHUB_WORKSPACE/trim-reports"
+
+      - name: Package staging artifact (not firmware UPDATE)
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip \
+            system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img trim-reports \
+            firmware-overlay/FUNCTIONALITY_PRESERVATION_MATRIX_RU.md \
+            firmware-overlay/TRIM_STAGING_README_RU.md
+          unzip -t TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip
+          sha256sum TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip > SHA256SUMS.txt
+
+      - name: Upload non-flashable staging artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-feature-preserving-system-trim-NOT-FLASHABLE
+          path: |
+            TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip
+            SHA256SUMS.txt
+          retention-days: 14
