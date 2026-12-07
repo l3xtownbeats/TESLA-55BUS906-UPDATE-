@@ -470,20 +470,6 @@ jobs:
           path: ${{ runner.temp }}/RAM_CLEANER_APK_AUDIT.txt
           if-no-files-found: warn
           retention-days: 14
-\t' "$WORK/report/APK_PACKAGE_INVENTORY.txt"; then
-              echo "NOT FOUND in image: $PKG" >> "$WORK/report/NETFLIX_COMPONENTS_AUDIT.txt"
-            fi
-          done
-          {
-            echo
-            echo "=== Package inventory matches ==="
-            grep -E 'com\.netflix\.ninja|com\.mstar\.netflixobserver|com\.mediatek\.partner\.netflix|com\.mediatek\.hotkey\.dispatcher' "$WORK/report/APK_PACKAGE_INVENTORY.txt" || true
-          } >> "$WORK/report/NETFLIX_COMPONENTS_AUDIT.txt"
-
-          if ! grep -q 'com.gathin.tvhome' "$WORK/report/APK_PACKAGE_INVENTORY.txt"; then
-            echo "NOTICE: com.gathin.tvhome APK was not located in the extracted logical partitions." | tee -a "$REPORT"
-          fi
-
       - name: Audit board, panel and certificate references in vendor
         shell: bash
         continue-on-error: true
