@@ -31,9 +31,14 @@ try {
     }
 
     $template = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if (@($template.dock_apps).Count -lt 1 -or $template.dock_apps[0] -ne $CleanerPackage -or
-        @($template.library_apps).Count -lt 1 -or $template.library_apps[0] -ne $CleanerPackage) {
-        throw "RAM Cleaner must be the optional first app shortcut in dock_apps/library_apps. The APK is not installed by this script."
+    $requiredDock = @("com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom")
+    if (@($template.dock_apps).Count -lt 3 -or @($template.library_apps).Count -lt 3) {
+        throw "The default dock/library must include Netflix, YouTube and Prime Video."
+    }
+    foreach ($required in $requiredDock) {
+        if ($template.dock_apps -notcontains $required -or $template.library_apps -notcontains $required) {
+            throw "Default dock/library is missing required streaming app $required."
+        }
     }
     if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or
         $template.always_show_names -ne $true -or $template.reduced_motion -ne $true -or
@@ -136,7 +141,14 @@ try {
             throw "Existing dock_apps is not a list of package names; refusing to discard it."
         }
     }
-    $theme["dock_apps"] = @($CleanerPackage) + @($oldDock | Where-Object { $_ -ne $CleanerPackage })
+    $requiredDock = @("com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom")
+    $preferredApps = @()
+    if ($cleanerText -match "package:") {
+        $preferredApps += $CleanerPackage
+    }
+    $preferredApps += $requiredDock
+    $theme["dock_apps"] = @($preferredApps) + @($oldDock | Where-Object { $_ -notin $preferredApps })
+
     $oldLibrary = @()
     if ($theme.ContainsKey("library_apps")) {
         $oldLibrary = @($theme["library_apps"])
@@ -144,7 +156,7 @@ try {
             throw "Existing library_apps is not a list of package names; refusing to discard it."
         }
     }
-    $theme["library_apps"] = @($CleanerPackage) + @($oldLibrary | Where-Object { $_ -ne $CleanerPackage })
+    $theme["library_apps"] = @($preferredApps) + @($oldLibrary | Where-Object { $_ -notin $preferredApps })
     $theme["dock_row"] = $false
     $theme["fill_dock"] = $true
     $theme["columns"] = 6
@@ -202,7 +214,13 @@ try {
 
         $readBack = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
         $verified = ($readBack -join [Environment]::NewLine) | ConvertFrom-Json
-        if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.library_apps[0] -ne $CleanerPackage -or
+        $expectedFirst = @()
+        if ($cleanerText -match "package:") { $expectedFirst += $CleanerPackage }
+        $expectedFirst += @("com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom")
+        $dockPrefix = @($verified.dock_apps | Select-Object -First $expectedFirst.Count)
+        $libraryPrefix = @($verified.library_apps | Select-Object -First $expectedFirst.Count)
+        if (($dockPrefix -join "|") -ne ($expectedFirst -join "|") -or
+            ($libraryPrefix -join "|") -ne ($expectedFirst -join "|") -or
             $verified.columns -ne 6 -or $verified.rows_below_dock -ne 0 -or
             $verified.dock_row -ne $false -or $verified.always_show_names -ne $true -or
             $verified.reduced_motion -ne $true -or $verified.animations -ne $true -or
@@ -248,7 +266,7 @@ try {
     }
     Write-Host "CleanYourTV is the selected HOME. This theme provisioner does not disable the stock launcher; use the official upstream Home-guard installer for guarded handover and rollback."
     Write-Warning "The theme signature update can reset selected CleanYourTV preferences. The prior external config.json was backed up; private launcher preferences are not backed up by this script."
-    Write-Warning "Changing dock_apps invalidates CleanYourTV's old manual tile order. RAM Cleaner is first only while the optional app is installed; otherwise it is skipped."
+    Write-Warning "Changing dock_apps invalidates CleanYourTV's old manual tile order. Netflix, YouTube and Prime Video are prioritized; RAM Cleaner is first only when already installed."
     Write-Host "The launcher was not force-stopped, preserving its running remote-control helper services."
     if ($Reboot) {
         Write-Host "Rebooting so Home reads the updated configuration."
