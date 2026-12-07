@@ -375,8 +375,10 @@ Factory system/vendor образ содержит `com.google.android.tvlauncher
 - `dock_apps[0] = com.booster.ram.ramcleaner`: RAM Cleaner MOD v2.0 — первая плитка, строка 1 / колонка 1. Это приложение, не лаунчер.
 - `dock_row = false`, `fill_dock = true`, `columns = 6`, `always_show_names = true`: одна сетка в шесть столбцов с подписями под плитками, как на скриншоте пользователя.
 - `live_tv_package = com.smartdevice.livetv`, Inputs и network pills включены; `com.mediatek.tvinput` и весь `com.mediatek.*` TV/input stack сохраняются.
-- `reduced_motion = true`, `animations = true`, `advanced_effects = false`: фокус двигается коротко и спокойно, без lift/zoom и тяжёлых эффектов.
-- `ambient_glow = false`, `wallpaper = false`, `show_stats = false`: нет фоновых картинок/ротации, glow layers и обновляемой статистики CPU/RAM/storage.
+- `reduced_motion = true`, `animations = true`, `advanced_effects = false`: короткое движение фокуса до 90 мс / пяти кадров, без bounce/entrance, lift/zoom и тяжёлых эффектов.
+- `ambient_glow = false`, `app_glow = false`, `clock_glow = false`: выключены подсветка фокуса цветом приложения, ambient glow и свечение screensaver.
+- `wallpaper = false`, `clock_wallpaper = false`, `show_stats = false`: нет фоновых изображений/ротации и обновляемой статистики CPU/RAM/storage.
+- `dock_band = false`, `fade_rows = false`, `glass_style = rim`: нет полупрозрачной полосы Dock и fade-row hardware layer; остаётся тонкий чёткий контур фокуса.
 - Существующий цвет/внешний вид не перезаписывать, если он задан в пользовательском JSON; до записи всегда сделать backup и проверить JSON read-back.
 
 App library, themes, module cards, add-ons, screensaver and remote-key helpers остаются доступными функциями CleanYourTV, но не включаются все одновременно. Для минимальной нагрузки использовать только HOME grid, Inputs, Wi-Fi, Settings и стандартный D-pad. App library/add-ons включать по фактической необходимости; key helper — только если физическая кнопка действительно не работает без него, поскольку accessibility key filtering на части ТВ ухудшает repeat кнопок громкости.
