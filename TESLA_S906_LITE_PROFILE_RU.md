@@ -405,7 +405,14 @@ RAM Cleaner MOD v2.0 (`com.booster.ram.ramcleaner`) устанавливаетс
 
 Цели принятия: меньше launcher PSS/idle CPU и jank не выше базового; Home открывается быстрее или не медленнее; после нескольких cold boots остаются рабочими Live TV, tuner, HDMI/CEC, Bluetooth, USB, audio/DTS, 4K60/HDR, Play Store и Settings. Не заявлять проценты экономии до реальных замеров.
 
-**Статус:** CleanYourTV integration, theme defaults и benchmark procedure задокументированы. Это ещё не означает, что APK собран, provisioner выполнен на телевизоре или изменённая firmware прошита. Нужны runtime проверки на конкретном Tesla 55S906BUS.
+**Статус provisioning build — PASS (2026-12-07):**
+- GitHub Actions run #19: `47880151246`; commit `20ef876c879cdae23e014cf550b8d837b5401a70`; все 11 рабочих шагов завершились success: upstream unit tests, lint, release APK, package/HOME/Leanback manifest checks, config validation, PowerShell syntax, ZIP packaging и upload.
+- CleanYourTV release APK: 589,193 bytes; package `com.gathin.tvhome`; SHA-256 `1d20115bfc444f83867fe56c96c1f715bd31797729543a10ed5d5a779e99372b`.
+- RAM Cleaner MOD v2.0: 45,814 bytes; package `com.booster.ram.ramcleaner`; SHA-256 `d128a09aad56b30e96dc86e508ea4e7212ba79320777149aa720b92ea4cbe275`.
+- Provisioning ZIP: 480,098 bytes; SHA-256 `436f91bca4e9bd19476fb5f5d55dde89fcbb16663e2e46c9383c289c2f6a3f7b`; внутренний ZIP прошёл `unzip -t`, ошибки архива отсутствуют.
+- GitHub Actions artifact ID `16087306425`, run URL: https://github.com/l3xtownbeats/TESLA-55BUS906-UPDATE-/actions/runs/47880151246/artifacts/16087306425.
+
+Это **готовый provisioning ZIP для CleanYourTV + RAM Cleaner + темы**, а не flashable firmware BIN. APK ещё не установлены на физический Tesla S906; HOME handover, отключение стокового HOME, визуальная раскладка, пульт, Live TV/HDMI/audio/4K/HDR, Play Store и реальные RAM/CPU/GPU замеры требуют теста на телевизоре. System/vendor APK removal, repack и безопасный OTA/USB UPDATE остаются незавершёнными.
 
 ## 7. Ожидаемые эффекты и ограничения
 
