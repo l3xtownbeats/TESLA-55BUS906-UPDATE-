@@ -11,6 +11,7 @@ on:
       - 'firmware-overlay/trim-safe-package-ids.txt'
       - 'firmware-overlay/apk-cleanup-manifest.json'
       - 'firmware-overlay/FUNCTIONALITY_PRESERVATION_MATRIX_RU.md'
+      - 'firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md'
       - '.github/workflows/tesla-feature-preserving-trim.yml'
   workflow_dispatch:
 
@@ -138,6 +139,15 @@ jobs:
               "$WORK/report/UPDATE_SCRIPT_STRINGS_ASCII.txt" \
               "$WORK/report/UPDATE_SCRIPT_STRINGS_UTF16LE.txt" || true
           } | tee "$WORK/report/UPDATE_SCRIPT_SAFETY_SCAN.txt"
+          {
+            echo "RELEASE STATUS: NO-GO / NOT FLASHABLE"
+            echo "Target: TESLA 55S906BUS / 9K53G / Android 10; exact device revision and panel must still be read-only verified."
+            echo "Reason 1: the stock MStar script contains destructive GPT / userdata operations."
+            grep -Ein 'mmc[[:space:]]+rmgpt|mmc[[:space:]]+create[[:space:]]+userdata|mmc[[:space:]]+erase\.p[[:space:]]+userdata' "$WORK/report/UPDATE_SCRIPT_STRINGS_ASCII.txt" || true
+            echo "Reason 2: AVB signing trust for a modified super/system image is not established; no OEM private signing key or approved custom update path is available in this audit."
+            echo "Reason 3: recovery / power-loss rollback has not been validated on a spare board of the exact hardware revision."
+            echo "Never flash this staging image or use the stock full MStar script as a user-data-preserving update."
+          } | tee "$WORK/report/RELEASE_GATE_NO_GO.txt"
           SUPER="$WORK/unixtract/super.bin"
           test -s "$SUPER"
           git clone --depth 1 --branch android-14 https://github.com/itsNileshHere/android-lptools.git "$WORK/lptools"
@@ -189,7 +199,8 @@ jobs:
           zip -qr TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip \
             system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img trim-reports \
             firmware-overlay/FUNCTIONALITY_PRESERVATION_MATRIX_RU.md \
-            firmware-overlay/TRIM_STAGING_README_RU.md
+            firmware-overlay/TRIM_STAGING_README_RU.md \\
+            firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md
           unzip -t TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip
           sha256sum TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip > SHA256SUMS.txt
 
