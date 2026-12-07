@@ -169,7 +169,7 @@ jobs:
           echo "Logical system.img SHA-256:" > "$WORK/report/SYSTEM_HASH.txt"
           sha256sum "$SYSTEM" >> "$WORK/report/SYSTEM_HASH.txt"
 
-      - name: Scan approved APKs on a read-only filesystem mount
+      - name: Scan read-only review scope on system and vendor mounts
         shell: bash
         run: |
           set -euo pipefail
