@@ -1,0 +1,34 @@
+name: Validate GitHub Actions workflow YAML
+
+on:
+  push:
+    branches:
+      - lite-firmware-audit
+    paths:
+      - '.github/workflows/validate-workflow-yaml.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  yaml-parse:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Parse every workflow with Ruby Psych
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -ryaml -e '
+            ARGV.each do |path|
+              begin
+                YAML.load_file(path)
+                puts "YAML PASS: #{path}"
+              rescue Psych::SyntaxError => e
+                warn "YAML FAIL: #{path}:#{e.line}:#{e.column}: #{e.problem}"
+                exit 1
+              end
+            end
+          ' .github/workflows/*.yml
