@@ -38,36 +38,35 @@ GitHub Actions в этой ветке собирает release APK непоср�
 - Верхняя область CleanYourTV: приветствие/часы/дата, «Источники», Wi-Fi и «Настройки».
 - Live TV в Inputs: com.smartdevice.livetv; весь OEM TV/input/HDMI stack сохраняется.
 
-## Низкоресурсная тема
+## MINIMAL GLASS — тема по умолчанию
 
 Файл: firmware-overlay/tvhome-theme/config.json; ThemeProvider: content://com.gathin.tvhome.theme/config.json.
 
-Конфигурация:
-- dock_apps: com.booster.ram.ramcleaner первой записью;
-- dock_row=false, fill_dock=true, columns=6, always_show_names=true;
-- reduced_motion=true, animations=true, advanced_effects=false;
-- ambient_glow=false, app_glow=false, clock_glow=false;
-- wallpaper=false, clock_wallpaper=false, show_stats=false;
-- dock_band=false, fade_rows=false, glass_style=rim;
-- live_tv_package=com.smartdevice.livetv;
-- приветствие, Inputs и network pills остаются включёнными.
-
-reduced_motion=true — это короткая, спокойная навигационная анимация upstream (до 90 мс / пять кадров), а не полное выключение любого движения. Базовые animations=true оставлены включёнными, advanced_effects=false выключает tile lift/zoom и сложные эффекты. Wallpaper, ambient/app/clock glow, Dock band, fade_rows и live stats выключены; glass_style=rim оставляет только тонкий контур фокуса. Кнопки Inputs/Wi-Fi/Settings и часы остаются.
+- Шесть колонок, единая сетка без dock band; подписи приложений видны.
+- Быстрое короткое движение фокуса: animations=true, reduced_motion=true; advanced_effects=false исключает тяжёлые lift/zoom.
+- Стеклянный фокус: glass_style=glass; мягкое радиальное свечение цвета приложения: app_glow=true, glow_style=radial, ambient_glow=true.
+- Приветствие над часами и более яркая дата: show_greeting=true, header_white=true.
+- Подписанные кнопки: icon_only_buttons=false, icon_only_inputs=false.
+- Wi-Fi status: wifi_status_color=true, wifi_status_warnings=true — зелёный при интернете, оранжевый при подключённом Wi-Fi без интернета, красный при отключении.
+- Собственные изображения/banner приложений: uniform_tiles=false, module_cards=false.
+- Чёрный фон, без wallpaper/rotation, без статистики CPU/RAM.
+- App Library и tile menu доступны; можно менять порядок установленных приложений.
+- RAM Cleaner package ID закреплён первым только как необязательная запись; APK не включается в образ или provisioning ZIP.
 
 ## Установка и применение
 
 1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 (Windows) / launcher/build-and-install.sh (Linux) из CleanYourTV. Он проверяет запуск, HOME resolver, известный stock launcher и rollback.
-2. Извлечь provisioning ZIP, содержащий CleanYourTV/CleanYourTV.apk, RAMCleaner/RAMCleaner.apk и tvhome-theme/.
-3. Запустить APPLY_TESLA_HOME_THEME.ps1. Скрипт проверяет ADB/current user, устанавливает CleanYourTV только если пакет отсутствует, не заменяет существующий APK, устанавливает RAM Cleaner как обычное /data/app только при первом provisioning, сохраняет старый theme JSON, пишет конфигурацию и проверяет её read-back.
+2. Извлечь provisioning ZIP, содержащий CleanYourTV/CleanYourTV.apk, лицензии и tvhome-theme/; RAM Cleaner APK в нём отсутствует.
+3. Запустить APPLY_TESLA_HOME_THEME.ps1. Скрипт устанавливает только CleanYourTV (если отсутствует), не перезаписывает существующий APK, резервирует прежний theme JSON, применяет MINIMAL GLASS и проверяет read-back. RAM Cleaner не устанавливается и не обновляется.
 4. Скрипт назначает com.gathin.tvhome/.MainActivity как HOME и проверяет запуск. Сам он не отключает stock launcher; для полной guarded передачи использовать upstream installer.
 5. Проверить холодный запуск: TESLA → Android TV → CleanYourTV. Затем проверить D-pad, OK, HOME, INFO/Settings, Inputs, Live TV, HDMI/CEC, Wi-Fi, Bluetooth, USB, DTS, 4K60/HDR, Play Store и возврат из приложений.
 
-RAM Cleaner не запускается в фоне и не получает root/accessibility/device-admin privileges. Он остаётся полностью удаляемым через Android Settings → Apps → Uninstall. Повторный запуск provisioner уважает marker пользовательского удаления и не устанавливает приложение снова.
+RAM Cleaner устанавливается и удаляется только самим владельцем через обычный Android package manager. Provisioner не содержит его APK и не устанавливает/не восстанавливает удалённое приложение.
 
 ## Ограничения / статус
 
 - Factory system/vendor образ содержит com.google.android.tvlauncher, но не содержит CleanYourTV или RAM Cleaner; их нужно установить отдельно в пользовательскую область.
 - Существующая CleanYourTV установка не перезаписывается автоматически: signer/data/preferences должны сохраняться.
-- Текущий RAM Cleaner APK использует generic AOSP testkey; signer установленной на Tesla копии не снят. При несовпадении подписи не удалять существующую копию силой.
+- RAM Cleaner в provisioner отсутствует; обновление вручную установленной копии требует обычной проверки подписи Package Manager.
 - ThemeProvider read-back и workflow validation не заменяют реальный запуск и визуальную проверку на Tesla.
 - Provisioning ZIP не является flashable firmware BIN и не меняет system/vendor partitions.

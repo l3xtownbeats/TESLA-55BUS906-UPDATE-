@@ -8,7 +8,6 @@ $Package = "com.gathin.tvhome"
 $CleanerPackage = "com.booster.ram.ramcleaner"
 $Provider = "content://com.gathin.tvhome.theme"
 $ConfigPath = Join-Path $PSScriptRoot "config.json"
-$CleanerApk = Join-Path $PSScriptRoot "..\RAMCleaner\RAMCleaner.apk"
 $LauncherApk = Join-Path $PSScriptRoot "..\CleanYourTV\CleanYourTV.apk"
 $RemoteConfig = "/data/local/tmp/tesla-s906-home-config.json"
 $RemoteRevision = "/data/local/tmp/tesla-s906-home-theme-revision"
@@ -32,18 +31,21 @@ try {
     }
 
     $template = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if (@($template.dock_apps).Count -lt 1 -or $template.dock_apps[0] -ne $CleanerPackage) {
-        throw "RAM Cleaner is not first in dock_apps. No changes were made."
+    if (@($template.dock_apps).Count -lt 1 -or $template.dock_apps[0] -ne $CleanerPackage -or
+        @($template.library_apps).Count -lt 1 -or $template.library_apps[0] -ne $CleanerPackage) {
+        throw "RAM Cleaner must be the optional first app shortcut in dock_apps/library_apps. The APK is not installed by this script."
     }
-    if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or $template.always_show_names -ne $true -or
-        $template.reduced_motion -ne $true -or $template.animations -ne $true -or
-        $template.advanced_effects -ne $false -or $template.ambient_glow -ne $false -or
+    if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or
+        $template.always_show_names -ne $true -or $template.reduced_motion -ne $true -or
+        $template.animations -ne $true -or $template.advanced_effects -ne $false -or
+        $template.ambient_glow -ne $true -or $template.app_glow -ne $true -or
+        $template.glass_style -ne "glass" -or $template.header_white -ne $true -or
+        $template.show_greeting -ne $true -or $template.icon_only_buttons -ne $false -or
+        $template.icon_only_inputs -ne $false -or $template.wifi_status_color -ne $true -or
+        $template.wifi_status_warnings -ne $true -or $template.uniform_tiles -ne $false -or
         $template.wallpaper -ne $false -or $template.show_stats -ne $false -or
-        $template.app_glow -ne $false -or $template.clock_glow -ne $false -or
-        $template.clock_wallpaper -ne $false -or $template.dock_band -ne $false -or
-        $template.fade_rows -ne $false -or $template.glass_style -ne "rim" -or
         $template.live_tv_package -ne "com.smartdevice.livetv") {
-        throw "Theme does not match the requested six-column low-resource Tesla layout. No changes were made."
+        throw "Theme does not match the requested TESLA MINIMAL GLASS profile. No changes were made."
     }
 
     $devices = @(& adb devices 2>&1 | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device$' })
@@ -90,46 +92,14 @@ try {
         Write-Warning "Detected launcher version $($version.Groups[1].Value), not source version 3.6. Provider exists; continue only after confirming compatibility."
     }
 
-    # RAM Cleaner must remain a fully removable /data/app package. A persistent marker prevents
-    # a later manual uninstall from being undone by running this provisioner again.
-    $CleanerMarkerDir = "/sdcard/Android/data/com.gathin.tvhome/files"
-    $CleanerMarker = "$CleanerMarkerDir/ram-cleaner-seeded"
+    # RAM Cleaner is optional and user-managed. Never install, update, enable, restore or remove it.
+    # Only inspect whether its package currently exists so the script can report the optional tile state.
     $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
     $cleanerText = $cleanerPath -join [Environment]::NewLine
-    $cleanerInstalledForUser = $false
-
-    if ($cleanerText -match "package:/system/|package:/product/|package:/vendor/") {
-        throw "RAM Cleaner is installed from system/product/vendor. This copy is not fully user-removable; remove it from the image before provisioning."
-    } elseif ($cleanerText -match "package:/data/app/") {
-        Write-Host "RAM Cleaner is already a normal user app; its APK and data will not be overwritten."
-        Invoke-Adb -AdbArgs @("shell", "mkdir -p $CleanerMarkerDir && echo seeded > $CleanerMarker") | Out-Null
-        $cleanerInstalledForUser = $true
-    } elseif ($cleanerText -match "package:") {
-        throw "RAM Cleaner is installed from an unexpected path: $cleanerText"
+    if ($cleanerText -match "package:") {
+        Write-Host "Optional RAM Cleaner is already installed; its APK, signature, data and enabled state remain untouched."
     } else {
-        $seeded = (Invoke-Adb -AdbArgs @("shell", "if [ -f $CleanerMarker ]; then echo 1; else echo 0; fi") | Select-Object -First 1).Trim()
-        if ($seeded -eq "1") {
-            Write-Host "RAM Cleaner was provisioned before and is now absent; respecting the user's uninstall choice."
-        } else {
-            if (-not (Test-Path -LiteralPath $CleanerApk)) {
-                throw "RAM Cleaner is absent on the TV and its APK is missing from this provisioning package."
-            }
-            Write-Host "First provisioning run: installing RAM Cleaner as a normal user app."
-            Invoke-Adb -AdbArgs @("install", "-r", $CleanerApk) | Out-Host
-            $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
-            $cleanerText = $cleanerPath -join [Environment]::NewLine
-            if ($cleanerText -notmatch "package:/data/app/") {
-                throw "RAM Cleaner did not install as a normal /data/app package: $cleanerText"
-            }
-            Invoke-Adb -AdbArgs @("shell", "mkdir -p $CleanerMarkerDir && echo seeded > $CleanerMarker") | Out-Null
-            $cleanerInstalledForUser = $true
-        }
-    }
-
-    if ($cleanerInstalledForUser) {
-        Invoke-Adb -AdbArgs @("shell", "pm enable --user $user $CleanerPackage") | Out-Null
-    } else {
-        Write-Host "RAM Cleaner remains uninstalled by user choice; launcher favorite will be skipped."
+        Write-Host "Optional RAM Cleaner is absent. No APK is included and no installation will be attempted."
     }
 
     # Read and merge the existing theme. Only the layout keys below are changed.
@@ -167,26 +137,55 @@ try {
         }
     }
     $theme["dock_apps"] = @($CleanerPackage) + @($oldDock | Where-Object { $_ -ne $CleanerPackage })
+    $oldLibrary = @()
+    if ($theme.ContainsKey("library_apps")) {
+        $oldLibrary = @($theme["library_apps"])
+        if ($oldLibrary | Where-Object { $_ -isnot [string] }) {
+            throw "Existing library_apps is not a list of package names; refusing to discard it."
+        }
+    }
+    $theme["library_apps"] = @($CleanerPackage) + @($oldLibrary | Where-Object { $_ -ne $CleanerPackage })
     $theme["dock_row"] = $false
     $theme["fill_dock"] = $true
     $theme["columns"] = 6
+    $theme["rows_below_dock"] = 0
     $theme["always_show_names"] = $true
     $theme["reduced_motion"] = $true
     $theme["animations"] = $true
     $theme["advanced_effects"] = $false
-    $theme["ambient_glow"] = $false
+    $theme["module_cards"] = $false
+    $theme["dock_title"] = $false
+    $theme["background_color"] = "#000000"
+    $theme["sky_intensity"] = 0
+    $theme["cinematic_home"] = $false
     $theme["wallpaper"] = $false
+    $theme["wallpaper_rotation_minutes"] = 0
+    $theme["wallpaper_dim"] = 0
+    $theme["ambient_glow"] = $true
+    $theme["app_glow"] = $true
+    $theme["dock_even_padding"] = $false
+    $theme["dock_glass"] = $false
+    $theme["dock_band"] = $false
+    $theme["dock_opacity"] = 100
+    $theme["focus_overshoot"] = $false
+    $theme["glow_style"] = "radial"
+    $theme["glass_style"] = "glass"
+    $theme["header_white"] = $true
+    $theme["show_greeting"] = $true
+    $theme["icon_only_buttons"] = $false
+    $theme["icon_only_inputs"] = $false
+    $theme["top_menu"] = $false
+    $theme["wifi_status_color"] = $true
+    $theme["wifi_status_warnings"] = $true
+    $theme["uniform_tiles"] = $false
+    $theme["app_library"] = $true
+    $theme["library_button"] = $true
+    $theme["show_library_pill"] = $false
+    $theme["tile_menu"] = $true
     $theme["show_stats"] = $false
     $theme["live_tv_package"] = "com.smartdevice.livetv"
-    $theme["show_greeting"] = $true
     $theme["show_inputs_pill"] = $true
     $theme["show_network_pill"] = $true
-    $theme["app_glow"] = $false
-    $theme["clock_glow"] = $false
-    $theme["clock_wallpaper"] = $false
-    $theme["dock_band"] = $false
-    $theme["fade_rows"] = $false
-    $theme["glass_style"] = "rim"
 
     $json = $theme | ConvertTo-Json -Depth 50
     $localConfig = Join-Path $env:TEMP "tesla-s906-home-config-$stamp.json"
@@ -203,16 +202,19 @@ try {
 
         $readBack = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
         $verified = ($readBack -join [Environment]::NewLine) | ConvertFrom-Json
-        if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.columns -ne 6 -or
+        if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.library_apps[0] -ne $CleanerPackage -or
+            $verified.columns -ne 6 -or $verified.rows_below_dock -ne 0 -or
             $verified.dock_row -ne $false -or $verified.always_show_names -ne $true -or
             $verified.reduced_motion -ne $true -or $verified.animations -ne $true -or
-            $verified.advanced_effects -ne $false -or $verified.ambient_glow -ne $false -or
+            $verified.advanced_effects -ne $false -or $verified.module_cards -ne $false -or
+            $verified.ambient_glow -ne $true -or $verified.app_glow -ne $true -or
+            $verified.glass_style -ne "glass" -or $verified.header_white -ne $true -or
+            $verified.show_greeting -ne $true -or $verified.icon_only_buttons -ne $false -or
+            $verified.icon_only_inputs -ne $false -or $verified.wifi_status_color -ne $true -or
+            $verified.wifi_status_warnings -ne $true -or $verified.uniform_tiles -ne $false -or
             $verified.wallpaper -ne $false -or $verified.show_stats -ne $false -or
-            $verified.app_glow -ne $false -or $verified.clock_glow -ne $false -or
-            $verified.clock_wallpaper -ne $false -or $verified.dock_band -ne $false -or
-            $verified.fade_rows -ne $false -or $verified.glass_style -ne "rim" -or
             $verified.live_tv_package -ne "com.smartdevice.livetv") {
-            throw "Theme write completed, but low-resource layout read-back validation failed."
+            throw "Theme write completed, but MINIMAL GLASS read-back validation failed."
         }
     } finally {
         Invoke-Adb -AdbArgs @("shell", "rm -f $RemoteConfig $RemoteRevision") | Out-Null
@@ -235,12 +237,18 @@ try {
 
     Write-Host "Theme written and read back successfully."
     Write-Host "Verified default HOME: $Package"
-    Write-Host "Expected first tile: Очистка памяти (row 1, column 1)."
-    Write-Host "Grid: six columns, visible app labels, one plain grid."
+    Write-Host "Grid: six columns, app artwork/banner tiles and visible app names."
+    Write-Host "MINIMAL GLASS: fast reduced motion, app-colour glow, glass focus, greeting and bright date."
+    Write-Host "Wi-Fi status: green online, orange connected without internet, red offline."
+    Write-Host "RAM Cleaner is optional. This script never installs or restores it."
+    if ($cleanerText -match "package:") {
+        Write-Host "Optional RAM Cleaner is installed; its package preference places it first on Home."
+    } else {
+        Write-Host "Optional RAM Cleaner is absent; its tile is skipped. Install it yourself when needed."
+    }
     Write-Host "CleanYourTV is the selected HOME. This theme provisioner does not disable the stock launcher; use the official upstream Home-guard installer for guarded handover and rollback."
-    Write-Host "Low-resource theme: reduced motion, no wallpaper, no ambient glow, no live stats, no advanced effects."
     Write-Warning "The theme signature update can reset selected CleanYourTV preferences. The prior external config.json was backed up; private launcher preferences are not backed up by this script."
-    Write-Warning "Changing dock_apps invalidates CleanYourTV's old manual tile order. RAM Cleaner is first; other apps follow launcher sorting."
+    Write-Warning "Changing dock_apps invalidates CleanYourTV's old manual tile order. RAM Cleaner is first only while the optional app is installed; otherwise it is skipped."
     Write-Host "The launcher was not force-stopped, preserving its running remote-control helper services."
     if ($Reboot) {
         Write-Host "Rebooting so Home reads the updated configuration."

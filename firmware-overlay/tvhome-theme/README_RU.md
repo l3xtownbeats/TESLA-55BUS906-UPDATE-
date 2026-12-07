@@ -1,46 +1,43 @@
-# TESLA S906 — CleanYourTV HOME + RAM Cleaner первая плитка
+# TESLA S906 — CleanYourTV MINIMAL GLASS
 
 ## Целевая загрузка
 
-TESLA logo → штатная заставка Android TV → **CleanYourTV (com.gathin.tvhome) как основной HOME**. Родной Android TV Home не должен появляться после заставки. Не изменять TESLA boot logo или Android TV boot animation.
+TESLA logo → штатная заставка Android TV → CleanYourTV (com.gathin.tvhome) как основной HOME. Родной Android TV Home остаётся резервом до успешной проверки HOME handover, cold boot и rollback. Не изменять TESLA boot logo или Android TV boot animation.
 
 ## Состав provisioning ZIP
 
-- CleanYourTV/CleanYourTV.apk — release, собранный GitHub Actions из официального upstream Gathin23/cleanyourtv. Package com.gathin.tvhome, HOME Activity com.gathin.tvhome/.MainActivity, upstream source v3.6, minSdk 26.
-- RAMCleaner/RAMCleaner.apk — точный RAM Cleaner MOD v2.0 из RAM-Cleaner-7, package com.booster.ram.ramcleaner; обычное пользовательское приложение.
-- tvhome-theme/config.json — шесть колонок, подписи видны, RAM Cleaner первой плиткой, низкая анимационная/графическая нагрузка.
-- APPLY_TESLA_HOME_THEME.ps1 — установка отсутствующих user apps, backup предыдущего theme JSON, применение темы и HOME read-back проверки.
+- CleanYourTV/CleanYourTV.apk — release, собранный GitHub Actions из официального upstream Gathin23/cleanyourtv. Package com.gathin.tvhome, HOME Activity com.gathin.tvhome/.MainActivity.
+- CleanYourTV/LICENSE и FONT-LICENSE-OFL.txt.
+- tvhome-theme/config.json — профиль MINIMAL GLASS на шесть колонок.
+- APPLY_TESLA_HOME_THEME.ps1 — резервная копия прежней темы, применение нового профиля и проверка ThemeProvider/HOME.
 
-## Низкоресурсная тема
+RAM Cleaner APK в ZIP отсутствует. Скрипт не устанавливает, не обновляет, не включает и не восстанавливает RAM Cleaner; приложение устанавливает и удаляет только владелец.
 
-- reduced_motion=true, animations=true: upstream ограничивает перемещение фокуса 90 мс / пятью кадрами, убирает bounce/entrance и ненужное затухание; это сохраняет плавную навигацию без тяжёлых эффектов.
-- advanced_effects=false: выключает tile lift/zoom и сложные эффекты.
-- wallpaper=false, ambient_glow=false, app_glow=false, clock_glow=false, clock_wallpaper=false: нет фоновых изображений, ротации обоев и цветных glow layers.
-- dock_band=false, fade_rows=false, glass_style=rim: нет полупрозрачной Dock-полосы и дополнительного hardware layer для fade rows; фокус обозначается тонким контуром.
-- show_stats=false: нет постоянного обновления строки CPU/RAM/storage на HOME.
-- dock_row=false, columns=6, always_show_names=true: единая сетка по эталонному экрану.
-- Inputs использует com.smartdevice.livetv; системные TV input/HDMI компоненты сохраняются.
+## Визуальный профиль MINIMAL GLASS
+
+- columns=6, dock_row=false, rows_below_dock=0: шесть плиток в строке, единая сетка без отдельной Dock-полосы.
+- animations=true, reduced_motion=true, advanced_effects=false: быстрый отклик и короткое плавное движение фокуса без bounce/entrance/lift/zoom.
+- glass_style=glass, app_glow=true, glow_style=radial: стеклянная поверхность выделения с цветом активного приложения и мягким радиальным свечением.
+- ambient_glow=true: мягкий радиальный цветной фон под активной областью.
+- wallpaper=false, фон #000000, sky_intensity=0: нет фоновых картинок и ротации.
+- show_greeting=true, header_white=true: приветствие над часами, дата ярче.
+- icon_only_buttons=false, icon_only_inputs=false: видимые подписи «Источники», Wi-Fi и «Настройки».
+- wifi_status_color=true, wifi_status_warnings=true: зелёный — интернет есть; оранжевый — Wi-Fi подключён без интернета; красный — соединения нет.
+- uniform_tiles=false, module_cards=false: используются собственные artwork/banner приложений, без одинаковых цветных плиток.
+- tile_menu=true, App Library включена, чтобы владелец мог менять порядок и набор ярлыков.
+
+## RAM Cleaner — самостоятельная установка владельцем
+
+Package ID: com.booster.ram.ramcleaner. В конфиге есть только preference первого ярлыка в dock_apps/library_apps, APK в ZIP отсутствует. Если пользователь установил приложение и Android видит его launcher activity, CleanYourTV помещает ярлык первым. Если пакет отсутствует или удалён, он пропускается без пустой плитки. Installer не выполняет adb install/pm enable и никогда не восстанавливает его автоматически.
 
 ## Порядок применения
 
-1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 (Windows) / launcher/build-and-install.sh (Linux) из CleanYourTV. Он проверяет запуск, HOME resolver, известный stock launcher и rollback. Не использовать самодельное массовое отключение.
-2. Запустить APPLY_TESLA_HOME_THEME.ps1. Он проверяет/ставит CleanYourTV только если пакета нет, не перезаписывает существующий APK, seed'ит RAM Cleaner как /data/app лишь при первом запуске, затем применяет theme и проверяет HOME.
-3. Перезагрузить телевизор и увидеть последовательность TESLA → Android TV → CleanYourTV. Визуально проверить первую плитку RAM Cleaner и все TV/remote сценарии.
+1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 / .sh из CleanYourTV.
+2. Запустить APPLY_TESLA_HOME_THEME.ps1. Он устанавливает только CleanYourTV, если приложение отсутствует; прежний CleanYourTV APK не заменяет и резервирует предыдущий theme JSON.
+3. Скрипт применяет MINIMAL GLASS, проверяет read-back ThemeProvider и назначение HOME. Сам скрипт не отключает Google TV Launcher; guarded handover выполняет upstream installer.
+4. Перезагрузить телевизор и проверить TESLA → Android TV → CleanYourTV, Wi-Fi status, фокус плиток, подписи кнопок, D-pad, OK, Inputs, Settings, Live TV, HDMI/CEC, DTS, 4K60/HDR и возврат из приложений.
 
-Скрипт темы не отключает Google TV Launcher сам: это делает upstream Home-guard installer после проверки. Stock launcher не удалять физически; сохранить безопасный путь восстановления.
+## Ограничения
 
-## RAM Cleaner MOD v2.0
-
-- Первая плитка верхнего левого угла; не Home app и не boot auto-start.
-- Установка только в /data/app, не в system/app, system/priv-app или product/app.
-- Не добавлять privileged permission allowlist для REAL_GET_TASKS; не менять подпись и не выдавать root/accessibility/device-admin.
-- Если пользователь удалит приложение вручную, marker не позволит provisioning script установить его снова без очистки внешних данных CleanYourTV.
-
-## Запуск PowerShell
-
-    powershell -ExecutionPolicy Bypass -File .\APPLY_TESLA_HOME_THEME.ps1
-    powershell -ExecutionPolicy Bypass -File .\APPLY_TESLA_HOME_THEME.ps1 -Reboot
-
-## Статус
-
-GitHub Actions builds and checks the official CleanYourTV APK and creates the provisioning ZIP. Runtime installation, Home takeover, TV functionality and resource measurements on the physical TESLA S906 still need to pass. Provisioning ZIP is not a flashable system image.
+- Provisioning ZIP не является flashable firmware BIN и не меняет system/vendor partitions.
+- Визуальные эффекты нужно проверить на физическом TESLA S906. Реальные RAM/CPU/GPU savings не заявляются без измерений.

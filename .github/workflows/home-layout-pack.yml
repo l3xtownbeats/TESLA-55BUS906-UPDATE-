@@ -1,4 +1,4 @@
-name: TESLA S906 home layout package
+name: TESLA S906 CleanYourTV MINIMAL GLASS provisioning
 
 on:
   push:
@@ -6,8 +6,8 @@ on:
       - lite-firmware-audit
     paths:
       - 'firmware-overlay/tvhome-theme/**'
-      - 'firmware-overlay/RAMCleaner/RAMCleaner.apk'
-      - 'firmware-overlay/RAM_CLEANER_PAYLOAD.md'
+      - 'firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md'
+      - 'firmware-overlay/MEMC_DEFAULT_POLICY_RU.md'
       - 'firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md'
       - 'firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md'
       - 'firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1'
@@ -19,17 +19,17 @@ permissions:
   contents: read
 
 jobs:
-  validate-and-package:
+  build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout only the provisioning files
+      - name: Checkout provisioning sources
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
           sparse-checkout: |
             firmware-overlay/tvhome-theme
-            firmware-overlay/RAMCleaner/RAMCleaner.apk
-            firmware-overlay/RAM_CLEANER_PAYLOAD.md
+            firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md
+            firmware-overlay/MEMC_DEFAULT_POLICY_RU.md
             firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md
             firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md
             firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1
@@ -54,7 +54,7 @@ jobs:
         with:
           packages: 'platforms;android-34'
 
-      - name: Install Android build tools 34.0.0
+      - name: Install Android build tools
         shell: bash
         run: sdkmanager "build-tools;34.0.0"
 
@@ -80,9 +80,9 @@ jobs:
           sha256sum "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" | tee "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256"
           cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/LICENSE" "$GITHUB_WORKSPACE/dist/launcher/"
           cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/launcher/FONT-LICENSE-OFL.txt" "$GITHUB_WORKSPACE/dist/launcher/"
-          echo "CleanYourTV official upstream release verified: $SIZE bytes"
+          echo "Official CleanYourTV release verified: $SIZE bytes"
 
-      - name: Validate theme and APK payload
+      - name: Validate MINIMAL GLASS and optional Cleaner shortcut
         shell: bash
         run: |
           set -euo pipefail
@@ -90,42 +90,37 @@ jobs:
           import json
           from pathlib import Path
           cfg = json.loads(Path("firmware-overlay/tvhome-theme/config.json").read_text(encoding="utf-8"))
-          assert cfg.get("dock_apps", [None])[0] == "com.booster.ram.ramcleaner"
+          cleaner = "com.booster.ram.ramcleaner"
+          assert cfg.get("dock_apps", [None])[0] == cleaner
+          assert cfg.get("library_apps", [None])[0] == cleaner
           assert cfg.get("dock_row") is False
-          assert cfg.get("columns") == 6
+          assert cfg.get("columns") == 6 and cfg.get("rows_below_dock") == 0
           assert cfg.get("always_show_names") is True
-          assert cfg.get("fill_dock") is True
-          assert cfg.get("reduced_motion") is True
-          assert cfg.get("animations") is True
+          assert cfg.get("reduced_motion") is True and cfg.get("animations") is True
           assert cfg.get("advanced_effects") is False
-          assert cfg.get("ambient_glow") is False
-          assert cfg.get("wallpaper") is False
-          assert cfg.get("show_stats") is False
-          assert cfg.get("app_glow") is False
-          assert cfg.get("clock_glow") is False
-          assert cfg.get("clock_wallpaper") is False
-          assert cfg.get("dock_band") is False
-          assert cfg.get("fade_rows") is False
-          assert cfg.get("glass_style") == "rim"
+          assert cfg.get("ambient_glow") is True and cfg.get("app_glow") is True
+          assert cfg.get("glass_style") == "glass" and cfg.get("glow_style") == "radial"
+          assert cfg.get("header_white") is True and cfg.get("show_greeting") is True
+          assert cfg.get("icon_only_buttons") is False and cfg.get("icon_only_inputs") is False
+          assert cfg.get("wifi_status_color") is True and cfg.get("wifi_status_warnings") is True
+          assert cfg.get("uniform_tiles") is False and cfg.get("module_cards") is False
+          assert cfg.get("wallpaper") is False and cfg.get("show_stats") is False
           assert cfg.get("live_tv_package") == "com.smartdevice.livetv"
-          assert "hidden_apps" not in cfg
-          apk = Path("firmware-overlay/RAMCleaner/RAMCleaner.apk")
-          assert apk.is_file() and apk.stat().st_size == 45814
-          for name in ("APPLY_TESLA_HOME_THEME.ps1", "APPLY_TESLA_HOME_THEME.cmd", "README_RU.md"):
-              assert (Path("firmware-overlay/tvhome-theme") / name).is_file()
-          assert Path("firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md").is_file()
-          assert Path("firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md").is_file()
-          assert Path("firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1").is_file()
-          assert Path("firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md").is_file()
-          print("PASS: low-resource CleanYourTV theme values and first-tile layout.")
-          print(f"PASS: RAM Cleaner APK present: {apk.stat().st_size} bytes.")
+          assert not Path("firmware-overlay/RAMCleaner/RAMCleaner.apk").exists()
+          assert Path("firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md").is_file()
+          assert Path("firmware-overlay/MEMC_DEFAULT_POLICY_RU.md").is_file()
+          for f in ("APPLY_TESLA_HOME_THEME.ps1", "APPLY_TESLA_HOME_THEME.cmd", "README_RU.md"):
+              assert (Path("firmware-overlay/tvhome-theme") / f).is_file()
+          for f in ("HOME_SCREEN_DEFAULT_LAYOUT_RU.md", "FIRMWARE_AUDIT_RESULT_RU.md",
+                    "APPLY_TESLA_S906_LITE_DEFAULTS.ps1", "NETFLIX_REMOVAL_PLAN_RU.md"):
+              assert Path("firmware-overlay", f).is_file()
           launcher = Path("dist/launcher/CleanYourTV.apk")
           assert launcher.is_file() and launcher.stat().st_size <= 589824
-          print(f"PASS: official CleanYourTV release present: {launcher.stat().st_size} bytes.")
+          print("PASS: MINIMAL GLASS profile and optional Cleaner package preference.")
+          print("PASS: RAM Cleaner APK not staged.")
           PY
-          unzip -t firmware-overlay/RAMCleaner/RAMCleaner.apk
 
-      - name: Validate PowerShell installer syntax
+      - name: Validate PowerShell syntax
         shell: pwsh
         run: |
           $tokens = $null
@@ -136,40 +131,46 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
-          Write-Host "PASS: Home-theme provisioner parses without syntax errors."
           $source = "firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1"
           [System.Management.Automation.Language.Parser]::ParseFile($source, [ref]$tokens, [ref]$errors) | Out-Null
           if ($errors.Count -gt 0) {
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
-          Write-Host "PASS: 0.5x defaults script parses without syntax errors."
-      - name: Build provisioning ZIP
+          Write-Host "PASS: PowerShell syntax."
+
+      - name: Build CleanYourTV MINIMAL GLASS ZIP
         shell: bash
         run: |
           set -euo pipefail
-          OUT="$RUNNER_TEMP/TESLA_S906_Home_First_Tile"
-          mkdir -p "$OUT/tvhome-theme" "$OUT/RAMCleaner" "$OUT/CleanYourTV"
+          OUT="$RUNNER_TEMP/TESLA_S906_CleanYourTV_MINIMAL_GLASS"
+          mkdir -p "$OUT/tvhome-theme" "$OUT/CleanYourTV"
           cp firmware-overlay/tvhome-theme/config.json "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1 "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.cmd "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/README_RU.md "$OUT/tvhome-theme/"
-          cp firmware-overlay/RAMCleaner/RAMCleaner.apk "$OUT/RAMCleaner/"
           cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" "$OUT/CleanYourTV/"
           cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256" "$OUT/CleanYourTV/"
           cp "$GITHUB_WORKSPACE/dist/launcher/LICENSE" "$OUT/CleanYourTV/"
           cp "$GITHUB_WORKSPACE/dist/launcher/FONT-LICENSE-OFL.txt" "$OUT/CleanYourTV/"
-          cp firmware-overlay/RAM_CLEANER_PAYLOAD.md "$OUT/"
+          cp firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md "$OUT/"
+          cp firmware-overlay/MEMC_DEFAULT_POLICY_RU.md "$OUT/"
           cp firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md "$OUT/"
           cp firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md "$OUT/"
           cp firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1 "$OUT/"
           cp firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md "$OUT/"
           mkdir -p dist
-          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/TESLA_S906_Home_First_Tile_Provisioning.zip" TESLA_S906_Home_First_Tile)
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip" TESLA_S906_CleanYourTV_MINIMAL_GLASS)
+          unzip -Z1 "$GITHUB_WORKSPACE/dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip" > "$RUNNER_TEMP/zip-list.txt"
+          if grep -qiE 'RAMCleaner\.apk|RAMCleaner/' "$RUNNER_TEMP/zip-list.txt"; then
+            echo "ERROR: RAM Cleaner APK must not be included in the provisioning ZIP." >&2
+            exit 1
+          fi
+          echo "PASS: provisioning ZIP contains no RAM Cleaner APK."
 
       - name: Upload provisioning ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: TESLA-S906-Home-First-Tile-Provisioning
-          path: dist/TESLA_S906_Home_First_Tile_Provisioning.zip
+          name: TESLA-S906-CleanYourTV-MINIMAL-GLASS-Provisioning
+          path: dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip
           retention-days: 14
