@@ -146,6 +146,10 @@ jobs:
             exit 0
           fi
 
+          # GCC 14 / Clang no longer exposes std::find transitively here.
+          # The upstream utility.cpp calls std::find but omits its required <algorithm> include.
+          sed -i '/^#include <map>/i #include <algorithm>' "$LPT/lib/liblp/utility.cpp"
+
           if ! (cd "$LPT" && bash ./make.sh) 2>&1 | tee "$WORK/report/lptools-build.log"; then
             echo "ERROR: lpdump/lpunpack build failed; see lptools-build.log." | tee -a "$REPORT"
             exit 0
