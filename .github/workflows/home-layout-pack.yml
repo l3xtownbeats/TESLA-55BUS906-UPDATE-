@@ -62,11 +62,12 @@ jobs:
           cp firmware-overlay/tvhome-theme/README_RU.md "$OUT/tvhome-theme/"
           cp firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk "$OUT/RAMCleaner/"
           cp firmware-overlay/RAM_CLEANER_PAYLOAD.md "$OUT/"
-          (cd "$RUNNER_TEMP" && zip -qr TESLA_S906_Home_First_Tile_Provisioning.zip TESLA_S906_Home_First_Tile)
+          mkdir -p dist
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/TESLA_S906_Home_First_Tile_Provisioning.zip" TESLA_S906_Home_First_Tile)
 
       - name: Upload provisioning ZIP
         uses: actions/upload-artifact@v4
         with:
           name: TESLA-S906-Home-First-Tile-Provisioning
-          path: \${{ runner.temp }}/TESLA_S906_Home_First_Tile_Provisioning.zip
+          path: dist/TESLA_S906_Home_First_Tile_Provisioning.zip
           retention-days: 14

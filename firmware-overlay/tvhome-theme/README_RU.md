@@ -19,7 +19,7 @@ This package matches the reference screenshot Screenshot_2026-11-28_222216.png.
 
 The script checks that com.gathin.tvhome is installed and exposes the CleanYourTV ThemeProvider. It aborts instead of replacing an absent launcher. It backs up a readable existing external config.json, writes the theme and theme_revision through the documented provider, reads the JSON back, and restarts the existing launcher.
 
-The script does not install or replace the launcher APK, change the HOME default, disable Google TV, or alter TV/HDMI services. The separately staged RAM Cleaner APK is not automatically installed by this script.
+If RAM Cleaner is missing, the script installs the supplied audited APK as a normal user app. If it is already installed, its package and data are left untouched. In a future fully repacked system image, the staged system/app copy would provide system-app placement. The script does not install or replace the launcher APK, change the HOME default, disable Google TV, or alter TV/HDMI services.
 
 ## Important compatibility notes
 

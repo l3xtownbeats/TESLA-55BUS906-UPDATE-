@@ -24,7 +24,7 @@
 
 ## Применение
 
-В каталоге tvhome-theme добавлен APPLY_TESLA_HOME_THEME.ps1 и Windows CMD-обёртка. Скрипт проверяет наличие com.gathin.tvhome и ThemeProvider; сохраняет читаемый внешний config.json; пишет новую тему и theme_revision; читает JSON обратно и перезапускает существующий лаунчер. Скрипт не устанавливает другой launcher и не меняет Android HOME default.
+В каталоге tvhome-theme добавлен APPLY_TESLA_HOME_THEME.ps1 и Windows CMD-обёртка. Скрипт проверяет наличие com.gathin.tvhome и ThemeProvider; сохраняет читаемый внешний config.json; пишет новую тему и theme_revision; читает JSON обратно и перезапускает существующий лаунчер. Если RAM Cleaner отсутствует, скрипт устанавливает предоставленный APK как обычное пользовательское приложение; если он уже установлен, пакет и данные не перезаписываются. Скрипт не устанавливает другой launcher и не меняет Android HOME default.
 
 ## Ограничения
 
