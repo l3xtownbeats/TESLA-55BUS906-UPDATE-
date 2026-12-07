@@ -31,9 +31,9 @@ try {
     }
 
     $template = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($template.PSObject.Properties.Name -contains "dock_apps" -or
-        $template.PSObject.Properties.Name -contains "library_apps") {
-        throw "Default profile must not seed app package IDs or shortcut lists."
+    if ($null -eq $template.dock_apps -or @($template.dock_apps).Count -ne 0 -or
+        $null -eq $template.library_apps -or @($template.library_apps).Count -ne 0) {
+        throw "Default profile must explicitly clear app favourites and library preloads."
     }
     if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or
         $template.always_show_names -ne $true -or $template.reduced_motion -ne $true -or
@@ -131,28 +131,29 @@ try {
     }
     $cleanerInstalled = $installedPackages.ContainsKey($CleanerPackage)
 
-    # Keep only app lists that already existed. Preserve their order, discard entries
-    # whose packages are no longer installed for this user, and optionally prepend the
-    # already-installed RAM Cleaner. Never manufacture a default app list.
+    # The explicit empty profile arrays override upstream favourites. Preserve old user
+    # choices in order, discard missing packages, and optionally prepend an installed
+    # RAM Cleaner. The remaining app grid is populated by CleanYourTV's launcher discovery.
     foreach ($key in @("dock_apps", "library_apps")) {
-        if ($theme.ContainsKey($key)) {
-            $oldApps = $theme[$key]
-            if ($oldApps -isnot [array]) {
-                throw "Existing $key is not a JSON array; refusing to discard it."
+        if (-not $theme.ContainsKey($key)) {
+            $theme[$key] = @()
+        }
+        $oldApps = $theme[$key]
+        if ($oldApps -isnot [array]) {
+            throw "Existing $key is not a JSON array; refusing to discard it."
+        }
+        foreach ($appId in $oldApps) {
+            if ($appId -isnot [string] -or [string]::IsNullOrWhiteSpace($appId)) {
+                throw "Existing $key contains an invalid package ID; refusing to rewrite it."
             }
-            foreach ($appId in $oldApps) {
-                if ($appId -isnot [string] -or [string]::IsNullOrWhiteSpace($appId)) {
-                    throw "Existing $key contains an invalid package ID; refusing to rewrite it."
-                }
-            }
-            $keptApps = @($oldApps | Where-Object {
-                $_ -ne $CleanerPackage -and $installedPackages.ContainsKey($_)
-            })
-            if ($cleanerInstalled) {
-                $theme[$key] = @($CleanerPackage) + $keptApps
-            } else {
-                $theme[$key] = $keptApps
-            }
+        }
+        $keptApps = @($oldApps | Where-Object {
+            $_ -ne $CleanerPackage -and $installedPackages.ContainsKey($_)
+        })
+        if ($cleanerInstalled) {
+            $theme[$key] = @($CleanerPackage) + $keptApps
+        } else {
+            $theme[$key] = $keptApps
         }
     }
 
@@ -260,7 +261,7 @@ try {
     Write-Host "Verified default HOME: $Package"
     Write-Host "Grid: six columns, installed-app artwork/banner tiles and visible app names."
     Write-Host "MINIMAL GLASS: reduced motion, soft app-colour glow, glass focus and black background."
-    Write-Host "Removed/uninstalled apps are not re-added. Existing installed-app order is retained."
+    Write-Host "Removed/uninstalled apps are not re-added. Existing installed-app order is retained; upstream default favourites are cleared."
     if ($cleanerInstalled) {
         Write-Host "RAM Cleaner was already installed; it is first only in previously existing app lists."
     } else {
