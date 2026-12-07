@@ -36,7 +36,7 @@ class ArchiveReferenceTests(unittest.TestCase):
             apk = Path(temp) / "broken.apk"
             apk.write_bytes(b"not a zip archive")
             with self.assertRaises(RuntimeError):
-                MODULE.contains_any_in_archive(apk, [b"com.netflix.ninja"])
+                MODULE.scan_package_file(apk, [b"com.netflix.ninja"])
 
     def test_compressed_apk_members_are_scanned(self):
         with tempfile.TemporaryDirectory() as temp:
