@@ -52,6 +52,35 @@ class ArchiveReferenceTests(unittest.TestCase):
             self.assertEqual(found, [b"com.amazon.amazonvideo.livingroom", b"com.netflix.ninja"])
 
 
+class ManifestPathResolutionTests(unittest.TestCase):
+    def test_resolves_inventory_path_from_system_as_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            mount = Path(temp) / "mount"
+            system = mount / "system"
+            target = system / "app" / "PrimeVideo" / "PrimeVideo.apk"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"apk")
+            resolved = MODULE.resolve_manifest_apk_path(
+                mount, system, "system/app/PrimeVideo/PrimeVideo.apk"
+            )
+            self.assertEqual(resolved, target)
+
+    def test_ambiguous_path_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            mount = Path(temp) / "mount"
+            system = mount / "system"
+            first = mount / "system/app/PrimeVideo/PrimeVideo.apk"
+            second = system / "app/PrimeVideo/PrimeVideo.apk"
+            first.parent.mkdir(parents=True)
+            second.parent.mkdir(parents=True)
+            first.write_bytes(b"one")
+            second.write_bytes(b"two")
+            with self.assertRaises(RuntimeError):
+                MODULE.resolve_manifest_apk_path(
+                    mount, system, "system/app/PrimeVideo/PrimeVideo.apk"
+                )
+
+
 class ReportFormattingTests(unittest.TestCase):
     def test_report_uses_actual_newline_separators(self):
         self.assertEqual(
