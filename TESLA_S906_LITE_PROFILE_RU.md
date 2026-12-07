@@ -53,7 +53,7 @@
 - Wi-Fi, Bluetooth, Ethernet, audio routing, USB host, input devices;
 - TV Settings, SettingsProvider, TV API/Factory services и системный launcher fallback;
 - WebView и Google components, пока не доказано, что нужные приложения/DRM/обновление их не требуют;
-- региональные файлы, сертификаты, ключи, calibration, NVRAM, EDID, MAC/serial, Widevine/Netflix/HDCP provisioning.
+- региональные файлы, сертификаты, ключи, calibration, NVRAM, EDID, MAC/serial, Widevine DRM provisioning и HDCP keys. Netflix-specific приложения и сервисы удаляются, но общие DRM/HDCP-компоненты и персональные ключи устройства сохраняются.
 
 Не использовать разделы и ключи другого телевизора. Сертификаты, HDCP/Widevine, panel calibration и NVRAM привязаны к конкретному экземпляру.
 
@@ -68,7 +68,8 @@
 | Дублирующиеся галереи, музыка, локальный видеоплеер | Удалить только при наличии альтернативы и отсутствии OEM-зависимостей |
 | Live wallpapers, тяжёлые заставки, анимированные фоновые экраны | Удалить/отключить, оставить простой статичный фон |
 | Автозапускаемые рекомендации/контентные ленты | Отключить штатными настройками, если возможно |
-| YouTube TV / Netflix | Не вшивать в минимальный образ по умолчанию; установить отдельно по необходимости. Не удалять их DRM/provisioning и Google-зависимости без проверки |
+| YouTube TV | Не вшивать по умолчанию; при необходимости пользователь устанавливает отдельно. Не удалять Google-зависимости без проверки |
+| Netflix (`com.netflix.ninja`, `com.mstar.netflixobserver`, `com.mediatek.partner.netflix`) | Полностью исключить из Lite: удалить три APK/пакета и только подтверждённые Netflix-specific hooks после проверки manifests и reverse dependencies; Widevine и HDCP оставить |
 | LAMPA / ViMu / TorrServe | Не вшивать в системный образ. Устанавливать отдельно как пользовательские приложения |
 | App store / Google Play Store | Сделать отдельным вариантом: удаление уменьшает фон, но лишает штатного способа обновления/установки приложений |
 | `com.smartdevice.livetv`, `com.mediatek.tvinput`, `com.mediatek.tv.agent` | Сохранить: критический TV/input/OEM stack |
@@ -80,7 +81,7 @@
 ## 5.1. RAM Cleaner и главный экран — обязательное пользовательское требование
 
 Сохранить APK `com.booster.ram.ramcleaner` из отдельного репозитория RAM-Cleaner-7:
-`firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk`.
+`firmware-overlay/RAMCleaner/RAMCleaner.apk` — отдельный payload provisioning ZIP, не системный раздел.
 
 Эталон: `TESLA-55BUS906/Screenshot_2026-11-28_222216.png`. Плитка «Очистка памяти» должна быть в строке 1 / колонке 1 (верхняя левая позиция), сетка — шесть колонок, подписи приложений видны под плитками.
 
@@ -90,7 +91,7 @@
 
 Важно: изменение theme signature может сбросить приватные настройки CleanYourTV (animations, advanced effects, wallpaper choice, dock opacity, clock format и другие). Старый внешний JSON резервируется; приватные SharedPreferences недоступны без root. Смена `dock_apps` также делает прежний ручной `order.txt` несовместимым. RAM Cleaner гарантированно получает первый приоритет; прежний ручной порядок остальных плиток не реконструируется.
 
-RAM Cleaner остаётся обычным приложением в `system/app`, не в `system/priv-app`; не менять подпись и не выдавать privileged permissions. Не принуждать Cleaner к автозапуску и не считать его эффект на производительность доказанным без замеров.
+RAM Cleaner устанавливается как обычное удаляемое приложение в `/data/app` через ADB, не в `/system/app`, `/system/priv-app` или `/product/app`. После первоначальной установки сценарий записывает marker в external files CleanYourTV; повторный запуск provisioner не восстановит Cleaner после ручного удаления. Пользователь может полностью удалить его в Android Settings → Apps → Uninstall. APK signer текущей установленной копии на ТВ ещё не сравнен; `adb install -r` должен завершиться отказом при несовпадении подписи, без принудительного удаления старой версии. Не выдавать privileged permissions и не запускать Cleaner автоматически.
 
 ## 5. Какой релиз проектируется
 
@@ -99,6 +100,8 @@ RAM Cleaner остаётся обычным приложением в `system/ap
 - удалены подтверждённые рекламные, demo, дублирующие и неиспользуемые пользовательские APK;
 - отключён автозапуск необязательных приложений, если это доступно штатной конфигурацией;
 - статичный фон, без live wallpaper и тяжёлых виджетов;
+- три системных масштаба анимации по умолчанию 0.5×; настройки остаются пользовательскими;
+- Netflix-приложение и Netflix-specific сервисы исключаются, общие Widevine/HDCP компоненты остаются;
 - сохранены HDMI, CEC, Wi-Fi, Bluetooth, USB, аудио, декодеры, TV input и заводские настройки;
 - сохранить RAM Cleaner (`com.booster.ram.ramcleaner`) как обычное непривилегированное приложение; не запускать автоматическую очистку/автокилл в фоне без отдельного подтверждения и измерений. Другие task killer и fake CPU/GPU booster не добавлять.
 
@@ -114,7 +117,8 @@ RAM Cleaner остаётся обычным приложением в `system/ap
 
 | Область | Что делаем | Что не делаем |
 |---|---|---|
-| Launcher / UI | Один лёгкий статичный домашний экран, без рекламной ленты, autoplay preview, live wallpaper и тяжёлых виджетов; анимации — минимум | Не заменяем TV input/Settings и не ломаем обработку пульта/HDMI CEC |
+| Launcher / UI | Один лёгкий статичный домашний экран, без рекламной ленты, autoplay preview, live wallpaper и тяжёлых виджетов; reduced motion | Не заменяем TV input/Settings и не ломаем обработку пульта/HDMI CEC |
+| Android animations | На первичной настройке задать window/transition/animator duration scales = 0.5×; пользователь может менять позже | Не переустанавливать значения при каждой загрузке |
 | Background apps | Удаляем подтверждённые promo/demo/booster и лишние автозапускаемые пользовательские приложения; отключаем ненужную синхронизацию штатными средствами | Не отключаем Android System, SystemUI, Package Manager, SettingsProvider, TV API и системные службы |
 | RAM | Снижаем число ненужных постоянно живущих процессов; сохраняем RAM Cleaner как запрошенное приложение и проверяем его фактический фоновой PSS/CPU | Не выдаём Cleaner привилегии, не включаем автокилл без теста, не «освобождаем» page cache и не отключаем zRAM наугад |
 | CPU | Убираем polling, автозапуск, рекламу, индексаторы и фоновые задачи только после установления владельца процесса | Не меняем CPU governor, частоты, напряжение, scheduler и thermal policy |
@@ -138,6 +142,24 @@ RAM Cleaner остаётся обычным приложением в `system/ap
 - 4K60, HDR, звук, CEC, Wi-Fi/BT и DRM — функциональные тесты.
 
 Цифры «свободной RAM» без одинакового сценария не принимаются как результат. Увеличение MemFree само по себе не цель: Android использует память под файловый cache; важны MemAvailable, PSS, задержки и отсутствие фоновой нагрузки.
+
+## 6.1. Анимации по умолчанию — 0.5×
+
+При первичной настройке Android 10 скрипт `APPLY_TESLA_S906_LITE_DEFAULTS.ps1` однократно задаёт и проверяет три global settings:
+- `window_animation_scale=0.5`;
+- `transition_animation_scale=0.5`;
+- `animator_duration_scale=0.5`.
+
+Скрипт не запускается при каждом старте. Пользователь может менять значения в Developer options.
+
+## 6.2. Удаление Netflix
+
+Целевые пакеты в factory image:
+- `com.netflix.ninja` — `system/app/Netflix/Netflix.apk`;
+- `com.mstar.netflixobserver` — `system/product/app/MNetflixObserver/MNetflixObserver.apk`;
+- `com.mediatek.partner.netflix` — `system/product/app/NetflixLaunchService/NetflixLaunchService.apk`.
+
+Workflow собирает SHA-256, package metadata, permissions, manifest activities/services/receivers/providers и строки из этих APK, отдельно проверяет `com.mediatek.hotkey.dispatcher`, а также ищет package references в XML/RC конфигурации system/product/vendor. Удалять нужно три Netflix-пакета и только подтверждённые Netflix-specific hooks. Не удалять `com.mediatek.hotkey.dispatcher`, Widevine DRM, HDCP, OEM crypto services, MediaCodec/OMX, аппаратные декодеры, MediaTek TV/input/HDMI stack или персональные ключи. Физическое удаление из logical images и перепаковка ещё не выполнены: для этого сначала требуется завершить dependency audit и проверку штатного update verifier/подписей.
 
 ## 7. Ожидаемые эффекты и ограничения
 

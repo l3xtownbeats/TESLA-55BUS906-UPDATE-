@@ -74,22 +74,47 @@ try {
         Write-Warning "Detected launcher version $($version.Groups[1].Value), not source version 3.6. Provider exists; continue only after confirming compatibility."
     }
 
-    # Do not overwrite an existing RAM Cleaner installation or its data.
+    # RAM Cleaner must remain a fully removable /data/app package. A persistent marker prevents
+    # a later manual uninstall from being undone by running this provisioner again.
+    $CleanerMarkerDir = "/sdcard/Android/data/com.gathin.tvhome/files"
+    $CleanerMarker = "$CleanerMarkerDir/ram-cleaner-seeded"
     $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
-    if (-not (($cleanerPath -join [Environment]::NewLine) -match "package:")) {
-        if (-not (Test-Path -LiteralPath $CleanerApk)) {
-            throw "RAM Cleaner is absent on the TV and its APK is missing from this provisioning package."
-        }
-        Write-Host "RAM Cleaner is absent; installing the validated APK as a normal app."
-        Invoke-Adb -AdbArgs @("install", "-r", $CleanerApk) | Out-Host
-        $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
-        if (-not (($cleanerPath -join [Environment]::NewLine) -match "package:")) {
-            throw "RAM Cleaner installation did not appear in Package Manager."
-        }
+    $cleanerText = $cleanerPath -join [Environment]::NewLine
+    $cleanerInstalledForUser = $false
+
+    if ($cleanerText -match "package:/system/|package:/product/|package:/vendor/") {
+        throw "RAM Cleaner is installed from system/product/vendor. This copy is not fully user-removable; remove it from the image before provisioning."
+    } elseif ($cleanerText -match "package:/data/app/") {
+        Write-Host "RAM Cleaner is already a normal user app; its APK and data will not be overwritten."
+        Invoke-Adb -AdbArgs @("shell", "mkdir -p $CleanerMarkerDir && echo seeded > $CleanerMarker") | Out-Null
+        $cleanerInstalledForUser = $true
+    } elseif ($cleanerText -match "package:") {
+        throw "RAM Cleaner is installed from an unexpected path: $cleanerText"
     } else {
-        Write-Host "RAM Cleaner is already installed; its APK and app data will not be overwritten."
+        $seeded = (Invoke-Adb -AdbArgs @("shell", "if [ -f $CleanerMarker ]; then echo 1; else echo 0; fi") | Select-Object -First 1).Trim()
+        if ($seeded -eq "1") {
+            Write-Host "RAM Cleaner was provisioned before and is now absent; respecting the user's uninstall choice."
+        } else {
+            if (-not (Test-Path -LiteralPath $CleanerApk)) {
+                throw "RAM Cleaner is absent on the TV and its APK is missing from this provisioning package."
+            }
+            Write-Host "First provisioning run: installing RAM Cleaner as a normal user app."
+            Invoke-Adb -AdbArgs @("install", "-r", $CleanerApk) | Out-Host
+            $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
+            $cleanerText = $cleanerPath -join [Environment]::NewLine
+            if ($cleanerText -notmatch "package:/data/app/") {
+                throw "RAM Cleaner did not install as a normal /data/app package: $cleanerText"
+            }
+            Invoke-Adb -AdbArgs @("shell", "mkdir -p $CleanerMarkerDir && echo seeded > $CleanerMarker") | Out-Null
+            $cleanerInstalledForUser = $true
+        }
     }
-    Invoke-Adb -AdbArgs @("shell", "pm enable --user $user $CleanerPackage") | Out-Null
+
+    if ($cleanerInstalledForUser) {
+        Invoke-Adb -AdbArgs @("shell", "pm enable --user $user $CleanerPackage") | Out-Null
+    } else {
+        Write-Host "RAM Cleaner remains uninstalled by user choice; launcher favorite will be skipped."
+    }
 
     # Read and merge the existing theme. Only the layout keys below are changed.
     $backupDir = Join-Path $PSScriptRoot "backup"

@@ -62,3 +62,8 @@ powershell -ExecutionPolicy Bypass -File .\APPLY_TESLA_HOME_THEME.ps1 -Reboot
 ## Статус
 
 APK Cleaner статически проверен; payload, theme config и Windows provisioner подготовлены. Runtime на ТВ и системная прошивка ещё не проверены/не собраны.
+
+
+## RAM Cleaner — первичная установка и полное удаление
+
+APK лежит в provisioning ZIP, не в system/product. Provisioner устанавливает его как обычное приложение в `/data/app`, затем записывает marker `ram-cleaner-seeded` в external files каталоге CleanYourTV. После удаления через Android Settings → Apps → RAM Cleaner → Uninstall повторный запуск provisioner не устанавливает его снова. CleanYourTV пропускает отсутствующий пакет из списка первых плиток; ручное удаление не оставляет сломанную плитку. Если Cleaner уже существует как system/product/vendor APK, сценарий останавливается, поскольку такую копию нельзя полностью удалить как обычное приложение.

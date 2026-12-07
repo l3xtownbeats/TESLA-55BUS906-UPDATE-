@@ -6,7 +6,7 @@
 
 `APPLY_TESLA_HOME_THEME.ps1`:
 - проверяет ADB и установленный `com.gathin.tvhome` с ThemeProvider;
-- если RAM Cleaner отсутствует, устанавливает приложенный проверенный APK как обычное приложение; существующий пакет/данные не перезаписывает;
+- при первом запуске устанавливает RAM Cleaner как обычное приложение в `/data/app`, записывает persistent marker; после ручного удаления не восстанавливает приложение при повторном запуске; системную копию `/system`/`product`/`vendor` отвергает;
 - сохраняет существующий внешний `config.json` в `backup` и объединяет прежние keys и приложения с требуемой раскладкой;
 - пишет конфигурацию и theme revision через ThemeProvider, читает её обратно и проверяет;
 - назначает CleanYourTV домашним экраном Android и проверяет разрешение HOME intent;
@@ -39,3 +39,12 @@
   "always_show_names": true
 }
 ```
+
+
+## Удаление RAM Cleaner
+
+После установки его можно полностью удалить в Android Settings → Apps → RAM Cleaner → Uninstall. Provisioner хранит marker первичной установки во внешнем каталоге CleanYourTV; после ручного удаления повторный запуск не восстанавливает приложение. Если приложения нет, CleanYourTV пропускает pinned favorite без пустой или неработающей плитки.
+
+## Анимации 0.5×
+
+Однократно запусти `APPLY_TESLA_S906_LITE_DEFAULTS.ps1` из provisioning ZIP. Он задаёт и проверяет `window_animation_scale`, `transition_animation_scale`, `animator_duration_scale` = `0.5`. Значения не навязываются при каждом старте и остаются редактируемыми в Developer options.
