@@ -1,28 +1,52 @@
-# TESLA S906 — feature-preserving APK trim staging
+# TESLA 55S906BUS — офлайн-очистка APK и подготовка staging
 
-**NOT A FLASHABLE UPDATE.**
+<badge>НЕ ПРОШИВАТЬ</badge>
 
-The target is a functional-preserving light build for TESLA 55S906BUS / 9K53G / 55G7A / Android 10.
+**Приоритет проекта — не допустить превращения телевизора в кирпич.** Этот этап работает только с распакованной копией исходного logical `system.img`. Он не создает безопасный USB UPDATE и не доказывает совместимость измененного образа с Secure Boot / AVB.
 
-## Safe behavior
+## Что делает staging
 
-- Default mode is audit-only. No files change without `--apply`.
-- The first pass is restricted to the four IDs in `trim-safe-package-ids.txt`.
-- A direct package-name reference found in remaining system text/binary files blocks removal.
-- All TV, hardware, voice, accessibility, Cast, remote, media, Bluetooth, setup, DRM, recovery and certification packages stay protected.
-- The previous list of 44 items remains a candidate inventory; it is not a blanket deletion authorization.
-- CastPlay/iCasting, Vendor Disclaimer and all 11 functional-test packages are held until feature-specific tests pass.
-- `com.android.dynsystem` remains in the image; reversible ADB disable/enable scripts are separate.
+- Проверяет точный SHA-256 исходного MStar BIN.
+- Проверяет четыре разрешённых Package ID, точные пути, размеры и SHA-256 APK.
+- Проверяет, что каталог APK не содержит второго неразрешённого приложения.
+- Сканирует оставшуюся систему на ссылки на package IDs.
+- Для DEX-файлов сохраняет классы и методы, в которых строка Package ID встречается в `const-string`.
+- При обнаружении ссылок прекращает удаление всех четырёх кандидатов: никаких частичных удалений.
+- Проверяет ext4 до и после staging и сохраняет диагностические отчёты.
+- Никогда не прошивает устройство, не меняет GPT и не монтирует пользовательский телевизор.
 
-## Files
+## Четыре кандидата
 
-- `FUNCTIONALITY_PRESERVATION_MATRIX_RU.md`: feature preservation and release gates.
-- `trim-safe-package-ids.txt`: four first-pass candidates only.
-- `tools/stage_trimmed_system.py`: fail-closed offline audit/staging tool.
-- `DISABLE_DYN_SYSTEM.cmd` / `ENABLE_DYN_SYSTEM.cmd`: reversible user-0 toggle.
+- Facebook Watch — `com.facebook.katana`.
+- Daily Play — `com.smartdevice.recommendation`.
+- ARC Recommendation — `com.smartdevice.acr.recommendation`.
+- Retail Display Demo — `fusion.android.tv.demo`.
 
-## Critical limitation
+Удаление всех четырёх разрешено только после анализа точных ссылок и проверки функциональных сценариев. Название приложения или отсутствие его плитки не доказывают, что оно не используется системой.
 
-The script modifies only a disposable extracted system filesystem when explicitly called with `--apply`. It does not rebuild `super.bin`, MStar BIN, AVB/vbmeta or signatures, does not touch userdata, and does not create a USB UPDATE. The stock update script's userdata erase and OEM Secure Boot/AVB trust issues remain release blockers.
+## Что сохраняется
 
-Do not flash the staged logical system image.
+- Live TV, tuner, channel database, EPG и региональные TV-конфигурации.
+- HDMI, CEC, ARC, USB, Ethernet, Wi-Fi, Bluetooth и телефонный пульт.
+- Google Cast, OEM Cast/iCasting, DLNA и локальный медиаплеер.
+- 4K60, HDR, MediaCodec/OMX, GPU/HWC, PQ/AQ, FRC/MEMC и заводские настройки изображения.
+- Audio HAL/DSP, Dolby/DTS, Widevine/HDCP и сертификационные компоненты.
+- GMS, Play Store, WebView/Trichrome, voice search, TTS, TalkBack и Gboard.
+- Recovery, Secure Boot / AVB, сертификаты, tvconfig/tvcertificate, NVRAM и factory data.
+
+## Почему готовый USB UPDATE пока запрещён
+
+В штатном MStar `_script.bin` обнаружены операции `mmc rmgpt`, `mmc create userdata` и `mmc erase.p userdata`, а также перезапись критических boot/security/factory-разделов. Штатный полный сценарий нельзя использовать для обновления без потери данных.
+
+В исходном образе используется AVB `SHA256_RSA4096`. Наличие публичного ключа в `vbmeta` не предоставляет закрытый OEM signing key и не доказывает, что изменённый `super/system` будет принят загрузчиком. Восстановление после потери питания на точной ревизии платы также пока не испытано.
+
+Обязательные условия выпуска перечислены здесь: [UPDATE_RELEASE_SAFETY_GATE_RU.md](UPDATE_RELEASE_SAFETY_GATE_RU.md).
+
+## Статусы файлов
+
+- `TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip` — настройка Android launcher/theme, не прошивка.
+- `system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img` — офлайн-образ для лабораторного анализа, не прошивка.
+- `TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip` — лабораторный staging с отчётами, не прошивка.
+- USB UPDATE / flashable firmware — **НЕ ВЫПУЩЕН**.
+
+Текущий статус — **NO-GO / NOT FLASHABLE**. Пока не подтверждены OEM-подпись, update verifier, backup/restore, безопасная схема без GPT/userdata erase и полные испытания на запасной плате той же ревизии, изменённый образ нельзя передавать на прошивку телевизора.
