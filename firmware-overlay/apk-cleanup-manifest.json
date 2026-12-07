@@ -35,7 +35,8 @@
     "com.google.android.sss.authbridge",
     "com.android.deskclock",
     "com.google.android.feedback",
-    "com.liskovsoft.leankeyboard"
+    "com.liskovsoft.leankeyboard",
+    "com.google.android.syncadapters.calendar"
   ],
   "remove_after_functional_tests": [
     "com.google.android.tts",
@@ -110,8 +111,8 @@
     "total_apk_bytes": 1188038113,
     "units_note": "Byte totals are sums of source APK file sizes, not guaranteed final MStar BIN/RAR size savings.",
     "remove_after_dependency_audit": {
-      "package_count": 32,
-      "total_bytes": 568922303,
+      "package_count": 33,
+      "total_bytes": 571856650,
       "packages": {
         "com.facebook.katana": {
           "size_bytes": 2529178,
@@ -240,6 +241,10 @@
         "com.liskovsoft.leankeyboard": {
           "size_bytes": 2364134,
           "path": "system/app/LeanKeyKeyboard/LeanKeyKeyboard.apk"
+        },
+        "com.google.android.syncadapters.calendar": {
+          "size_bytes": 2934347,
+          "path": "system/product/app/GoogleCalendarSyncAdapter/GoogleCalendarSyncAdapter.apk"
         }
       }
     },
