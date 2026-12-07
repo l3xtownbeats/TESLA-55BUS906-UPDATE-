@@ -158,10 +158,11 @@ jobs:
             --report-dir "$WORK/report/trim"
           sudo umount "$MOUNT"
           trap - EXIT
-          python3 - <<'PY'
+          python3 - "$WORK/report/trim/TRIM_SUMMARY.json" <<'PY'
           import json
+          import sys
           from pathlib import Path
-          data = json.loads(Path("$WORK/report/trim/TRIM_SUMMARY.json").read_text())
+          data = json.loads(Path(sys.argv[1]).read_text())
           assert data.get("mode") == "READ_ONLY_AUDIT_ONLY"
           assert data.get("filesystem_changes") is False
           assert data.get("removed_package_count") == 0
