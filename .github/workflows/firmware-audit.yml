@@ -747,6 +747,52 @@ jobs:
               "Live tests for TV input, HDMI/CEC, Bluetooth/audio, tuner, remote, Wi-Fi, Cast, Settings, first boot and recovery are still required."
           ]
           output.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+
+          # Exact byte count for every candidate app directory, including OAT/VDEX and resources.
+          directory_usage = {}
+          for package, record in candidates.items():
+              rel = Path(record["path"])
+              partition = rel.parts[0]
+              root = roots.get(partition)
+              app_dir = root / rel.parent if root else None
+              if not app_dir or not app_dir.is_dir():
+                  continue
+              directory_usage[str(Path(partition) / rel.parent)] = sum(
+                  f.stat().st_size for f in app_dir.rglob("*") if f.is_file()
+              )
+          with (report / "APK_DIRECTORY_USAGE.tsv").open("w", encoding="utf-8") as f:
+              f.write("directory\\tbytes\\tMiB\\n")
+              for directory, size in sorted(directory_usage.items(), key=lambda x: x[1], reverse=True):
+                  f.write(f"{directory}\\t{size}\\t{size / 1048576:.3f}\\n")
+              f.write(f"TOTAL\\t{sum(directory_usage.values())}\\t{sum(directory_usage.values()) / 1048576:.3f}\\n")
+
+          # Largest non-APK files and fonts often reveal additional bundled ballast.
+          largest_non_apk = []
+          font_rows = []
+          for partition, root in roots.items():
+              if not root.is_dir():
+                  continue
+              for file in root.rglob("*"):
+                  if not file.is_file():
+                      continue
+                  try:
+                      size = file.stat().st_size
+                  except OSError:
+                      continue
+                  rel = f"{partition}/{file.relative_to(root)}"
+                  if file.suffix.lower() != ".apk":
+                      largest_non_apk.append((size, rel))
+                  if file.suffix.lower() in {".ttf", ".otf", ".ttc"}:
+                      font_rows.append((size, rel))
+          with (report / "LARGEST_NON_APK_FILES.tsv").open("w", encoding="utf-8") as f:
+              f.write("size_bytes\\tpath\\n")
+              for size, name in sorted(largest_non_apk, reverse=True)[:500]:
+                  f.write(f"{size}\\t{name}\\n")
+          with (report / "FONT_INVENTORY.tsv").open("w", encoding="utf-8") as f:
+              f.write("size_bytes\\tpath\\n")
+              for size, name in sorted(font_rows, reverse=True):
+                  f.write(f"{size}\\t{name}\\n")
+
           (report / "PACKAGE_TEXT_REFERENCES.tsv").write_text(
               "package\\tpath\\n" + "\\n".join(f"{p}\\t{f}" for p, f in sorted(set(refs))) + "\\n",
               encoding="utf-8"
