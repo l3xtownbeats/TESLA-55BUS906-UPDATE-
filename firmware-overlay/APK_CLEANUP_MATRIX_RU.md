@@ -114,7 +114,7 @@
 | `3rd_rw.bin` | 157,286,400 bytes | Не классифицирован; исследовать read-only |
 | `tvservice.bin` | 146,800,640 bytes | Сохранить до проверки состава TV service/input/tuner |
 | `3rd_a.bin` | 125,829,120 bytes | Не классифицирован; исследовать read-only |
-| `cache.bin` | 104,857,600 bytes | Проверить формат и роль в update; не очищать по имени |
+| `cache.bin` | 73,804 bytes | Очень малый контейнерный блок; проверить роль в update, но он не является источником заметной экономии |
 | `swconfig.bin` | 104,857,600 bytes | Сохранить до проверки board/panel/PQ/AQ/EDID/config |
 | `upgrade.bin` | 209,715,200 bytes | Сохранить: раздел может участвовать в MStar UPDATE/recovery |
 | `linux_rootfs_a.bin` | 89,128,960 bytes | Не классифицирован; проверить init, drivers, scripts и dependencies |
