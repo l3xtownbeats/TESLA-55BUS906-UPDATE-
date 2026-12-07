@@ -33,7 +33,7 @@
 - CleanYourTV: `com.gathin.tvhome`;
 - RAM Cleaner: `com.booster.ram.ramcleaner`.
 
-Снимок реального телевизора ранее показывал активный Home component `com.gathin.tvhome/.MainActivity`. Значит, CleanYourTV на снимке установлен отдельно от проверенного factory system/vendor образа (вероятно, в пользовательской области). После чистой перепрошивки его наличие не гарантируется. Заводской fallback Google TV Launcher сохраняется; автоматически заменять его неизвестным APK нельзя.
+Снимок реального телевизора ранее показывал активный Home component `com.gathin.tvhome/.MainActivity`. Это доказывает, что CleanYourTV был установлен отдельно от проверенного factory system/vendor образа. Цель Lite MAX: собрать официальный CleanYourTV из upstream, установить его как обычное приложение в `/data/app` и назначить основным HOME; после заставки Android TV должен открываться CleanYourTV. `com.google.android.tvlauncher` можно отключать только после успешного Home handover и холодных загрузок, сохраняя recovery/restore path. Чистая установка сама по себе CleanYourTV не содержит, поэтому нужен provisioning этап.
 
 ## RAM Cleaner
 
