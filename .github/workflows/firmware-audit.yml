@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - lite-firmware-audit
+    paths:
+      - 'MstarUpgrade_no_tvcertificatetvconfig_20220601.part*.rar'
+      - 'part*.rar'
   workflow_dispatch:
 
 permissions:
