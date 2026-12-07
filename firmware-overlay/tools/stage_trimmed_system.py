@@ -49,6 +49,46 @@ PROTECTED_PACKAGES = {
     "com.smartdevice.leanbacklauncher.customizer",
     "com.mediatek.wwtv.setupwizard",
 }
+# Owner-approved removal list for offline staging. These app-layer capabilities
+# will be intentionally removed; the resulting image remains unsigned and NOT FLASHABLE.
+USER_APPROVED_REMOVAL_PACKAGES = {
+    "com.security.SwaiotTV",
+    "com.netflix.ninja",
+    "com.amazon.amazonvideo.livingroom",
+    "com.qjy.browser",
+    "com.smartdevice.epopplayer",
+    "com.google.android.katniss",
+    "com.google.android.youtube.tv",
+    "com.google.android.videos",
+    "com.google.android.play.games",
+    "com.Smartdevice.emanual",
+    "com.smartdevice.tvworkwithalexa",
+    "com.sky.market",
+    "com.smartdevice.recommendation",
+    "fusion.android.tv.demo",
+    "com.google.android.tvrecommendations",
+    "com.google.android.backdrop",
+    "com.android.deskclock",
+    "com.tianci.localmedia",
+    "com.mediatek.partner.netflix",
+    "com.smartdevice.duplebluetooth",
+    "com.google.android.syncadapters.calendar",
+    "com.google.android.tv.bugreportsender",
+    "com.facebook.katana",
+    "com.liskovsoft.leankeyboard",
+    "com.smartdevice.acr.recommendation",
+    "com.mstar.netflixobserver",
+    "com.android.printspooler",
+    "com.google.android.youtube.tvmusic",
+    "com.google.android.feedback",
+    "com.google.android.sss.authbridge",
+    "com.android.dreams.basic",
+    "com.android.htmlviewer",
+    "com.android.wallpaperbackup",
+    "com.smartdevice.dtv.icast",
+    "com.mstar.android.tv.disclaimercustomization",
+}
+PROTECTED_PACKAGES -= USER_APPROVED_REMOVAL_PACKAGES
 TEXT_SUFFIXES = {
     ".xml", ".rc", ".conf", ".cfg", ".prop", ".json", ".ini",
     ".kl", ".txt", ".sh", ".mk", ".bp",
@@ -331,6 +371,9 @@ def main() -> int:
     parser.add_argument("--report-dir", required=True, type=Path)
     parser.add_argument("--apply", action="store_true",
                         help="Actually remove only safe-list packages from this offline copy")
+    parser.add_argument("--allow-referenced-offline-staging", action="store_true",
+                        help=("Allow owner-approved removals in the offline, non-flashable staging image "
+                              "despite static references; all references remain recorded for review."))
     args = parser.parse_args()
 
     mount = args.mount.resolve()
@@ -497,10 +540,15 @@ def main() -> int:
     }
 
     if args.apply:
-        if blocked:
+        if blocked and not args.allow_referenced_offline_staging:
             raise RuntimeError(
                 "Fail-closed: direct references found for these candidate packages; "
                 f"nothing was deleted: {blocked}"
+            )
+        if blocked:
+            summary["reference_override"] = (
+                "OWNER-APPROVED OFFLINE STAGING ONLY; unresolved static references remain in report; "
+                "this output MUST NOT be flashed or packaged as a firmware UPDATE."
             )
         for package, apk, directory, _, _ in targets:
             shutil.rmtree(directory)
