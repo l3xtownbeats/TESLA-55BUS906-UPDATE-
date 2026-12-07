@@ -107,8 +107,12 @@ def contains_any_in_archive(path: Path, needles: list[bytes]) -> list[bytes]:
     found = set()
     with zipfile.ZipFile(path) as archive:
         for entry in archive.infolist():
-            if entry.is_dir() or entry.file_size > 256 * 1024 * 1024:
+            if entry.is_dir():
                 continue
+            if entry.file_size > 256 * 1024 * 1024:
+                raise RuntimeError(
+                    f"Archive member exceeds scan safety limit: {entry.filename} ({entry.file_size} bytes)"
+                )
             try:
                 data = archive.read(entry)
             except Exception as exc:
@@ -481,8 +485,8 @@ def main() -> int:
                 if path.stat().st_size > 512 * 1024 * 1024:
                     continue
                 hits = scan_package_file(path, needles)
-            except (OSError, zipfile.BadZipFile):
-                continue
+            except (OSError, zipfile.BadZipFile) as exc:
+                raise RuntimeError(f"Unable to scan reference source {path}: {exc}") from exc
             for hit in hits:
                 ref_rows.append((hit.decode("utf-8"), str(path.relative_to(mount))))
 
