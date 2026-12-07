@@ -102,6 +102,25 @@ def contains_any(path: Path, needles: list[bytes]) -> list[bytes]:
             tail = block[-overlap:] if overlap > 0 else b""
     return sorted(found)
 
+def contains_any_in_archive(path: Path, needles: list[bytes]) -> list[bytes]:
+    """Search compressed ZIP members (APK/JAR) for dotted IDs and DEX slash descriptors."""
+    found = set()
+    with zipfile.ZipFile(path) as archive:
+        for entry in archive.infolist():
+            if entry.is_dir() or entry.file_size > 256 * 1024 * 1024:
+                continue
+            try:
+                data = archive.read(entry)
+            except Exception:
+                continue
+            for needle in needles:
+                slash_form = needle.replace(b".", b"/")
+                if needle in data or slash_form in data:
+                    found.add(needle)
+            if len(found) == len(needles):
+                break
+    return sorted(found)
+
 def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
     value = 0
     shift = 0
@@ -265,6 +284,9 @@ def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]
                     try:
                         data = archive.read(entry)
                         if DEX_ENTRY_RE.fullmatch(entry):
+                            for needle in needles:
+                                if needle in data or needle.replace(b".", b"/") in data:
+                                    rows.append(f"  DEX_STRING_OR_TYPE package={needle.decode('ascii')} member={entry}")
                             for owner, method, value in dex_package_string_methods(data, needles):
                                 rows.append(f"  DEX {entry}: {owner}->{method} const-string {value}")
                         else:
@@ -443,8 +465,11 @@ def main() -> int:
         try:
             if path.stat().st_size > 512 * 1024 * 1024:
                 continue
-            hits = contains_any(path, needles)
-        except OSError:
+            if path.suffix.lower() in {".apk", ".jar", ".zip"} and zipfile.is_zipfile(path):
+                hits = contains_any_in_archive(path, needles)
+            else:
+                hits = contains_any(path, needles)
+        except (OSError, zipfile.BadZipFile):
             continue
         for hit in hits:
             ref_rows.append((hit.decode("utf-8"), str(path.relative_to(mount))))
