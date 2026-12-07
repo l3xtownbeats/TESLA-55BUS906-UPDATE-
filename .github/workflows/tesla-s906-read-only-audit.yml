@@ -1,0 +1,197 @@
+name: TESLA S906 safe install policy and read-only APK audit
+
+on:
+  push:
+    branches:
+      - lite-firmware-audit
+    paths:
+      - 'MstarUpgrade_no_tvcertificatetvconfig_20220601.part*.rar'
+      - 'part*.rar'
+      - 'firmware-overlay/install-mode-policy.json'
+      - 'firmware-overlay/INSTALLATION_MODES_RU.md'
+      - 'firmware-overlay/tools/validate_install_modes.py'
+      - 'firmware-overlay/apk-cleanup-manifest.json'
+      - 'firmware-overlay/trim-safe-package-ids.txt'
+      - 'firmware-overlay/tools/stage_trimmed_system.py'
+      - 'firmware-overlay/TRIM_STAGING_README_RU.md'
+      - '.github/workflows/tesla-s906-read-only-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tesla-s906-safe-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout policy sources
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Validate dual install-mode contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 firmware-overlay/tools/validate_install_modes.py
+          python3 -m py_compile firmware-overlay/tools/validate_install_modes.py firmware-overlay/tools/stage_trimmed_system.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          expected = {
+              "com.netflix.ninja",
+              "com.amazon.amazonvideo.livingroom",
+              "com.google.android.youtube.tv",
+          }
+          manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())
+          safe = {
+              line.strip()
+              for line in Path("firmware-overlay/trim-safe-package-ids.txt").read_text().splitlines()
+              if line.strip() and not line.lstrip().startswith("#")
+          }
+          approved = set(manifest.get("owner_approved_remove", []))
+          assert safe == expected, f"Unexpected allow-list: {sorted(safe)}"
+          assert approved == expected, f"Manifest approval mismatch: {sorted(approved)}"
+          assert manifest.get("remove_after_dependency_audit") == []
+          assert set(manifest.get("remove_after_functional_tests", [])) == expected
+          assert expected.isdisjoint(set(manifest.get("review_hold_not_approved_for_removal", [])))
+          audit = manifest["measured_apk_size_audit"]
+          records = {}
+          for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
+              records.update(audit[group]["packages"])
+          total = 0
+          for package in expected:
+              row = records[package]
+              assert int(row["size_bytes"]) > 0
+              digest = row.get("sha256", "")
+              assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower())
+              total += int(row["size_bytes"])
+          assert total == manifest["owner_approved_remove_apk_bytes"]
+          print(f"PASS: 3 owner-approved app candidates; {total} source APK bytes.")
+          print("PASS: all other measured package candidates remain review-only.")
+          PY
+
+  read-only-apk-audit:
+    needs: validate-policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout firmware source and audit tools
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install inspection tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip 7zip-rar cargo file xxd e2fsprogs unzip aapt
+
+      - name: Verify and extract original MStar archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="MstarUpgrade_no_tvcertificatetvconfig_20220601"
+          WORK="$RUNNER_TEMP/tesla-audit"
+          mkdir -p "$WORK/extracted" "$WORK/unixtract" "$WORK/logical" "$WORK/mount" "$WORK/report"
+          for n in $(seq -f "%03g" 1 37); do
+            f="$BASE.part$n.rar"
+            if [[ ! -s "$f" ]]; then
+              alias="part$n.rar"
+              [[ -s "$alias" ]] || { echo "Missing volume: expected $f or fallback $alias"; exit 2; }
+              ln -s "$PWD/$alias" "$f"
+            fi
+          done
+          FIRST="$BASE.part001.rar"
+          [[ -s "$FIRST" ]] || FIRST="part001.rar"
+          7z t "$FIRST" | tee "$WORK/report/ARCHIVE_TEST.txt"
+          7z x "$FIRST" -o"$WORK/extracted" -y | tee "$WORK/report/ARCHIVE_EXTRACT.txt"
+          mapfile -t bins < <(find "$WORK/extracted" -type f \( -iname 'MstarUpgrade.bin' -o -iname '*.bin' \) -size +1M | sort)
+          [[ "${#bins[@]}" -gt 0 ]] || { echo "No MStar BIN"; exit 3; }
+          BIN="${bins[0]}"
+          ACTUAL="$(sha256sum "$BIN" | awk '{print $1}')"
+          EXPECTED="7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd"
+          [[ "$ACTUAL" == "$EXPECTED" ]] || { echo "Unexpected source hash $ACTUAL"; exit 4; }
+          echo "$BIN" > "$WORK/mstar-bin-path.txt"
+          echo "Source MStar BIN SHA-256: $ACTUAL" | tee "$WORK/report/SOURCE_HASH.txt"
+
+      - name: Extract logical system for read-only inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/tesla-audit"
+          BIN="$(cat "$WORK/mstar-bin-path.txt")"
+          git clone --depth 1 https://github.com/theubusu/unixtract.git "$WORK/unixtract-src"
+          cargo build --release --manifest-path "$WORK/unixtract-src/Cargo.toml"
+          "$WORK/unixtract-src/target/release/unixtract" -o dump_dec_hdrs "$BIN" "$WORK/unixtract"
+          SUPER="$WORK/unixtract/super.bin"
+          test -s "$SUPER"
+          git clone --depth 1 --branch android-14 https://github.com/itsNileshHere/android-lptools.git "$WORK/lptools"
+          sed -i '/^#include <map>/i #include <algorithm>' "$WORK/lptools/lib/liblp/utility.cpp"
+          (cd "$WORK/lptools" && bash ./make.sh) 2>&1 | tee "$WORK/report/LPT_BUILD.txt"
+          "$WORK/lptools/bin/lpdump" "$SUPER" > "$WORK/report/LPDUMP_ORIGINAL.txt"
+          "$WORK/lptools/bin/lpunpack" "$SUPER" "$WORK/logical" 2>&1 | tee "$WORK/report/LPUNPACK.txt"
+          SYSTEM="$WORK/logical/system.img"
+          test -s "$SYSTEM"
+          sudo e2fsck -fn "$SYSTEM" | tee "$WORK/report/E2FSCK_READ_ONLY.txt"
+          echo "Logical system.img SHA-256:" > "$WORK/report/SYSTEM_HASH.txt"
+          sha256sum "$SYSTEM" >> "$WORK/report/SYSTEM_HASH.txt"
+
+      - name: Scan approved APKs on a read-only filesystem mount
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/tesla-audit"
+          SYSTEM="$WORK/logical/system.img"
+          MOUNT="$WORK/mount"
+          sudo mount -t ext4 -o loop,ro,noload "$SYSTEM" "$MOUNT"
+          trap 'sudo umount "$MOUNT" 2>/dev/null || true' EXIT
+          python3 firmware-overlay/tools/stage_trimmed_system.py \\
+            --mount "$MOUNT" \\
+            --manifest firmware-overlay/apk-cleanup-manifest.json \\
+            --safe-list firmware-overlay/trim-safe-package-ids.txt \\
+            --report-dir "$WORK/report/trim"
+          sudo umount "$MOUNT"
+          trap - EXIT
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("$WORK/report/trim/TRIM_SUMMARY.json").read_text())
+          assert data.get("mode") == "READ_ONLY_AUDIT_ONLY"
+          assert data.get("filesystem_changes") is False
+          assert data.get("removed_package_count") == 0
+          assert data.get("functional_tests_passed") is False
+          print("PASS: audit made no filesystem changes.")
+          print("Direct package references:", data.get("direct_package_references"))
+          print("Audit status:", data.get("status"))
+          PY
+          mkdir -p "$GITHUB_WORKSPACE/trim-reports"
+          cp -a "$WORK/report/." "$GITHUB_WORKSPACE/trim-reports/"
+
+      - name: Package dependency audit report only
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip \\
+            trim-reports \\
+            firmware-overlay/APK_CLEANUP_MATRIX_RU.md \\
+            firmware-overlay/TRIM_STAGING_README_RU.md \\
+            firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md \\
+            firmware-overlay/INSTALLATION_MODES_RU.md \\
+            firmware-overlay/install-mode-policy.json
+          unzip -t TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip
+          sha256sum TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip > SHA256SUMS.txt
+
+      - name: Upload non-flashable dependency audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-read-only-APK-dependency-audit-NOT-FLASHABLE
+          path: |
+            TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip
+            SHA256SUMS.txt
+          retention-days: 14
