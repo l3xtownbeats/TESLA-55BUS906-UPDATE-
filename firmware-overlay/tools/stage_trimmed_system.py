@@ -84,6 +84,32 @@ def safe_join(root: Path, relative: str) -> Path:
         raise RuntimeError(f"Path escapes filesystem root: {relative}")
     return target
 
+def resolve_manifest_apk_path(mount: Path, system_root: Path, relative: str) -> Path:
+    """Resolve historical inventory paths against either partition-root layout.
+
+    The source inventory records paths relative to a mounted /system tree
+    (for example system/app/Foo/Foo.apk). Android system-as-root images may
+    expose the same file at the root of system.img (app/Foo/Foo.apk).
+    Accept exactly one existing, contained candidate; fail closed otherwise.
+    """
+    rel = Path(relative)
+    if rel.is_absolute() or ".." in rel.parts:
+        raise RuntimeError(f"Unsafe manifest path: {relative}")
+    candidates = [safe_join(mount, relative)]
+    if rel.parts and rel.parts[0] == "system":
+        candidates.append(safe_join(system_root, str(Path(*rel.parts[1:]))))
+    existing = [candidate for candidate in candidates if candidate.is_file()]
+    if len(existing) != 1:
+        checked = ", ".join(str(candidate) for candidate in candidates)
+        if not existing:
+            raise RuntimeError(
+                f"Target APK missing in supported system partition layouts: {relative}; checked: {checked}"
+            )
+        raise RuntimeError(
+            f"Ambiguous manifest APK path in multiple system partition layouts: {relative}; found: {existing}"
+        )
+    return existing[0]
+
 def contains_any(path: Path, needles: list[bytes]) -> list[bytes]:
     found = set()
     overlap = max((len(n) for n in needles), default=1) - 1
@@ -409,9 +435,7 @@ def main() -> int:
     targets = []
     for package in sorted(allowed):
         record = candidates[package]
-        apk = safe_join(mount, record["path"])
-        if not apk.is_file():
-            raise RuntimeError(f"Target APK missing: {package} ({record['path']})")
+        apk = resolve_manifest_apk_path(mount, system_root, record["path"])
         actual_package = pkg_from_aapt(apk)
         if actual_package != package:
             raise RuntimeError(f"Package mismatch at {apk}: expected {package}, got {actual_package}")
