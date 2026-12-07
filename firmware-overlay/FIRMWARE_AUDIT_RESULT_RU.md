@@ -44,6 +44,19 @@ Read-only проверка `BOOT_SECURITY_AUDIT.txt` подтвердила:
 
 Матрица целевых удалений и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`.
 
+## Размеры MStar-разделов и поведение update-script
+
+Read-only разбор `_script.bin` показал размеры целевых разделов eMMC и команды записи:
+- `3rd_a`: `mmc create 0x7800000` — 120 MiB; в BIN присутствует payload 125,829,120 bytes.
+- `3rd_rw`: `0x9600000` — 150 MiB; payload 157,286,400 bytes.
+- `tvservice`: `0x8C00000` — 140 MiB; payload 146,800,640 bytes.
+- `upgrade`: `0xC800000` — 200 MiB; payload 209,715,200 bytes.
+- `linux_rootfs_a`: `0x5500000` — 85 MiB; payload 89,128,960 bytes.
+- `swconfig`: `0x6400000` — 100 MiB; payload 104,857,600 bytes.
+- `cache`: target allocation 100 MiB, but the extracted BIN chunk is only 73,804 bytes. Script performs `mmc erase.p cache` and does not issue `mmc write.p cache`; this does not represent a 100 MiB firmware payload.
+
+Эти значения не означают, что разделы лишние. Их файловые системы/форматы и обращения из MBOOT/Android ещё проверяются отдельным read-only job `Inspect large opaque MStar partitions`. `tvservice`, `linux_rootfs_a`, `upgrade`, `swconfig`, `3rd_a` и `3rd_rw` нельзя вырезать только на основании размера: сначала нужен полный listing и анализ boot/update references.
+
 ## Заводской HOME и TV stack
 
 Обнаружены:
