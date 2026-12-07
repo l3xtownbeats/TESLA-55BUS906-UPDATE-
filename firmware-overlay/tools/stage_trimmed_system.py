@@ -263,7 +263,7 @@ def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]
                 for entry in archive.namelist():
                     try:
                         data = archive.read(entry)
-                        if re.fullmatch(r"(?:.*/)?classes(?:[2-9][0-9]*)?\\.dex", entry):
+                        if re.fullmatch(r"(?:.*/)?classes(?:[2-9]|[1-9][0-9]+)?\.dex", entry):
                             for owner, method, value in dex_package_string_methods(data, needles):
                                 rows.append(f"  DEX {entry}: {owner}->{method} const-string {value}")
                         else:
@@ -321,7 +321,7 @@ def write_reference_details(system_root: Path, mount: Path, report: Path,
         lines.extend(reference_details(source, sorted(packages), mount))
         lines.append("")
     (report / "TRIM_REFERENCE_DETAILS.txt").write_text(
-        "\\n".join(lines), encoding="utf-8"
+        "\n".join(lines), encoding="utf-8"
     )
 
 def main() -> int:
@@ -477,7 +477,7 @@ def main() -> int:
     if blocked:
         print("BLOCKING_DIRECT_REFERENCES_BEGIN", file=sys.stderr)
         for package, referencing_file in sorted(set(ref_rows)):
-            print(f"BLOCKING_REFERENCE\\t{package}\\t{referencing_file}", file=sys.stderr)
+            print(f"BLOCKING_REFERENCE\t{package}\t{referencing_file}", file=sys.stderr)
         print("BLOCKING_DIRECT_REFERENCES_END", file=sys.stderr)
     summary = {
         "mode": "READ_ONLY_AUDIT_ONLY",
