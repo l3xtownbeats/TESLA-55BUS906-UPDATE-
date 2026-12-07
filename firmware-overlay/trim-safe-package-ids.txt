@@ -1,6 +1,37 @@
-# Only these non-feature/demo packages may enter the first offline trim staging pass.
-# Removal still fails closed if any direct references are found in the remaining system.
-com.facebook.katana
+# Owner-approved offline-only removal list (35 APKs). Build records all direct references.
+# Output image is unsigned and must never be flashed.
+com.security.SwaiotTV
+com.netflix.ninja
+com.amazon.amazonvideo.livingroom
+com.qjy.browser
+com.smartdevice.epopplayer
+com.google.android.katniss
+com.google.android.youtube.tv
+com.google.android.videos
+com.google.android.play.games
+com.Smartdevice.emanual
+com.smartdevice.tvworkwithalexa
+com.sky.market
 com.smartdevice.recommendation
-com.smartdevice.acr.recommendation
 fusion.android.tv.demo
+com.google.android.tvrecommendations
+com.google.android.backdrop
+com.android.deskclock
+com.tianci.localmedia
+com.mediatek.partner.netflix
+com.smartdevice.duplebluetooth
+com.google.android.syncadapters.calendar
+com.google.android.tv.bugreportsender
+com.facebook.katana
+com.liskovsoft.leankeyboard
+com.smartdevice.acr.recommendation
+com.mstar.netflixobserver
+com.android.printspooler
+com.google.android.youtube.tvmusic
+com.google.android.feedback
+com.google.android.sss.authbridge
+com.android.dreams.basic
+com.android.htmlviewer
+com.android.wallpaperbackup
+com.smartdevice.dtv.icast
+com.mstar.android.tv.disclaimercustomization
