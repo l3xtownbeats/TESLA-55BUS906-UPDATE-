@@ -5,7 +5,6 @@ com.netflix.ninja
 com.amazon.amazonvideo.livingroom
 com.qjy.browser
 com.smartdevice.epopplayer
-com.google.android.katniss
 com.google.android.youtube.tv
 com.google.android.videos
 com.google.android.play.games
