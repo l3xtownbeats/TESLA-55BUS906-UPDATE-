@@ -92,11 +92,12 @@ jobs:
           from pathlib import Path
           cfg = json.loads(Path("firmware-overlay/tvhome-theme/config.json").read_text(encoding="utf-8"))
           cleaner = "com.booster.ram.ramcleaner"
-          assert "dock_apps" not in cfg and "library_apps" not in cfg
+          assert cfg.get("dock_apps") == [] and cfg.get("library_apps") == []
           theme_script = Path("firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1").read_text(encoding="utf-8")
           assert 'pm list packages --user $user' in theme_script
           assert 'installedPackages.ContainsKey($_)' in theme_script
           assert 'installedPackages.ContainsKey($CleanerPackage)' in theme_script
+          assert '$theme[$key] = @()' in theme_script
           assert 'RAM Cleaner is absent; no shortcut is added.' in theme_script
           for removed in ("com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom"):
               assert removed not in theme_script and removed not in json.dumps(cfg)
@@ -124,7 +125,7 @@ jobs:
               assert Path("firmware-overlay", f).is_file()
           launcher = Path("dist/launcher/CleanYourTV.apk")
           assert launcher.is_file() and launcher.stat().st_size <= 589824
-          print("PASS: MINIMAL GLASS has no default app pins and preserves the installed user app set.")
+          print("PASS: upstream default app favourites are explicitly cleared; installed Leanback apps remain discoverable.")
           print("PASS: deleted OEM apps are not repinned; RAM Cleaner APK not staged.")
           PY
 
