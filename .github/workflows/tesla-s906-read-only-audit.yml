@@ -71,8 +71,8 @@ jobs:
           assert approved == set(), f"Unexpected physical-removal approval: {sorted(approved)}"
           assert review_scope == expected, f"Manifest review-scope mismatch: {sorted(review_scope)}"
           assert manifest.get("remove_after_dependency_audit") == []
-          assert set(manifest.get("remove_after_functional_tests", [])) == expected
-          assert expected.isdisjoint(set(manifest.get("review_hold_not_approved_for_removal", [])))
+          assert manifest.get("remove_after_functional_tests") == []
+          assert expected.issubset(set(manifest.get("review_hold_not_approved_for_removal", [])))
           audit = manifest["measured_apk_size_audit"]
           records = {}
           for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
@@ -87,7 +87,7 @@ jobs:
           assert total == manifest["review_scope_apk_bytes"]
           assert manifest["owner_approved_remove_apk_bytes"] == 0
           print(f"PASS: 3 read-only review candidates; {total} source APK bytes.")
-          print("PASS: physical APK removal approval is empty; all candidates remain review-only.")
+          print("PASS: physical APK removal approval is empty; all three packages are held review-only.")
           PY
 
   read-only-apk-audit:
@@ -185,7 +185,7 @@ jobs:
           python3 firmware-overlay/tools/stage_trimmed_system.py \
             --mount "$MOUNT" \
             --manifest firmware-overlay/apk-cleanup-manifest.json \
-            --safe-list firmware-overlay/trim-safe-package-ids.txt \
+            --review-scope firmware-overlay/trim-safe-package-ids.txt \
             --report-dir "$WORK/report/trim"
           sudo umount "$MOUNT/vendor"
           sudo umount "$MOUNT/system"
