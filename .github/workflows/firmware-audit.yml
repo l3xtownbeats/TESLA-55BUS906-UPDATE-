@@ -439,8 +439,11 @@ jobs:
             fi
 
             {
-              echo "=== $BASE directory usage (largest top-level directories) ==="
-              du -x -h -d 2 "$MNT" 2>/dev/null | sort -h | tail -n 80
+              echo "=== $BASE directory usage (largest app/resource directories) ==="
+              if ! du -x -h -d 4 "$MNT" 2>"$WORK/report/$BASE-du-errors.txt" | sort -h | tail -n 200; then
+                echo "WARNING: du returned non-zero while traversing some filesystem entries; partial output retained."
+                cat "$WORK/report/$BASE-du-errors.txt" || true
+              fi
               echo
               echo "=== $BASE APK inventory (bytes, package, label, versionCode, sha256, partition, path) ==="
             } | tee -a "$REPORT"
