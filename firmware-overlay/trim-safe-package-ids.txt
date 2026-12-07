@@ -1,3 +1,5 @@
-# Physical APK deletion is disabled by the approved 2026-12-08 policy.
-# Preserve every APK, OAT/VDEX file, overlay, permission XML and package directory.
-# The reversible 7-disable / 2-keep policy is in app-disable-policy.json.
+# Explicitly owner-approved candidates only; audit/staging does not imply removal authorization.
+# All three remain blocked until dependency and device functional tests pass.
+com.netflix.ninja
+com.amazon.amazonvideo.livingroom
+com.google.android.youtube.tv
