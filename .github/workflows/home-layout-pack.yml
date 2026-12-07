@@ -12,6 +12,7 @@ on:
       - 'firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md'
       - 'firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1'
       - 'firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md'
+      - 'firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY*'
       - '.github/workflows/home-layout-pack.yml'
   workflow_dispatch:
 
@@ -34,6 +35,9 @@ jobs:
             firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md
             firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1
             firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md
+            firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1
+            firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.cmd
+            firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY_RU.md
           sparse-checkout-cone-mode: false
 
       - name: Validate configuration-only policy
@@ -61,6 +65,10 @@ jobs:
           assert "CleanYourTV is not the current resolved HOME" in script
           assert "Android TV Home is disabled. Its state will remain unchanged." in script
           assert "The previous external config.json was backed up" in script
+          audit_script = Path("firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1").read_text(encoding="utf-8")
+          for forbidden in ('"install"', '"uninstall"', '"enable"', '"disable-user"', '"set-home-activity"', '"reboot"'):
+              assert forbidden not in audit_script
+          assert "No APKs, settings, HOME assignments, package states or user data were changed." in audit_script
           assert not Path("firmware-overlay/RAMCleaner/RAMCleaner.apk").exists()
           assert not Path("firmware-overlay/tvhome-theme/CleanYourTV.apk").exists()
           assert cleaner not in json.dumps(cfg)
@@ -106,6 +114,12 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+          $source = "firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1"
+          [System.Management.Automation.Language.Parser]::ParseFile($source, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
           Write-Host "PASS: PowerShell syntax."
 
       - name: Build configuration-only ZIP
@@ -124,6 +138,9 @@ jobs:
           cp firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md "$OUT/"
           cp firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1 "$OUT/"
           cp firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md "$OUT/"
+          cp firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1 "$OUT/"
+          cp firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.cmd "$OUT/"
+          cp firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY_RU.md "$OUT/"
           mkdir -p dist
           (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip" TESLA_S906_CleanYourTV_MINIMAL_GLASS)
           unzip -Z1 "$GITHUB_WORKSPACE/dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip" > "$RUNNER_TEMP/zip-list.txt"
