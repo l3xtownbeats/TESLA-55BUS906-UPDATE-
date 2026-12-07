@@ -65,6 +65,18 @@ class ManifestPathResolutionTests(unittest.TestCase):
             )
             self.assertEqual(resolved, target)
 
+    def test_resolves_inventory_path_with_system_prefix_inside_partition(self):
+        with tempfile.TemporaryDirectory() as temp:
+            mount = Path(temp) / "mount"
+            system = mount / "system"
+            target = system / "system" / "app" / "PrimeVideo" / "PrimeVideo.apk"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"apk")
+            resolved = MODULE.resolve_manifest_apk_path(
+                mount, system, "system/app/PrimeVideo/PrimeVideo.apk"
+            )
+            self.assertEqual(resolved, target)
+
     def test_ambiguous_path_fails_closed(self):
         with tempfile.TemporaryDirectory() as temp:
             mount = Path(temp) / "mount"
