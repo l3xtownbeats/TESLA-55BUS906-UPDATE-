@@ -4,11 +4,7 @@
   "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
   "intent": "Read-only review scope for three apps the owner reports as already removed from the live TV. This is not authorization to remove APKs from the factory firmware. Physical APK deletion remains suspended.",
   "remove_after_dependency_audit": [],
-  "remove_after_functional_tests": [
-    "com.netflix.ninja",
-    "com.amazon.amazonvideo.livingroom",
-    "com.google.android.youtube.tv"
-  ],
+  "remove_after_functional_tests": [],
   "disable_only": [
     "com.smartdevice.speedchannels",
     "com.google.android.tts",
@@ -336,6 +332,7 @@
   "review_hold_not_approved_for_removal": [
     "android.autoinstalls.config.SW",
     "com.Smartdevice.emanual",
+    "com.amazon.amazonvideo.livingroom",
     "com.android.companiondevicemanager",
     "com.android.deskclock",
     "com.android.dreams.basic",
@@ -358,11 +355,13 @@
     "com.google.android.tv.remote.service",
     "com.google.android.tvrecommendations",
     "com.google.android.videos",
+    "com.google.android.youtube.tv",
     "com.google.android.youtube.tvmusic",
     "com.liskovsoft.leankeyboard",
     "com.mediatek.partner.netflix",
     "com.mstar.android.tv.disclaimercustomization",
     "com.mstar.netflixobserver",
+    "com.netflix.ninja",
     "com.qjy.browser",
     "com.security.SwaiotTV",
     "com.sky.market",
