@@ -625,6 +625,143 @@ jobs:
           print(out.read_text(encoding="utf-8"))
           PY
 
+      - name: Read-only reverse-dependency audit for cleanup candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/tesla-fw"
+          OUT="$WORK/logical"
+          DEPDIR="$WORK/dependency-mount"
+          REPORT="$WORK/report"
+          mkdir -p "$DEPDIR/system" "$DEPDIR/vendor" "$REPORT/apk-manifests"
+          : > "$REPORT/APK_DEPENDENCY_AUDIT.txt"
+
+          for BASE in system vendor; do
+            IMG="$OUT/$BASE.img"
+            MNT="$DEPDIR/$BASE"
+            [[ -s "$IMG" ]] || continue
+            INFO="$(file -b "$IMG" 2>/dev/null || true)"
+            if grep -qi 'ext[234] filesystem' <<< "$INFO"; then
+              if ! sudo mount -o loop,ro,noload "$IMG" "$MNT" 2>> "$REPORT/APK_DEPENDENCY_AUDIT.txt"; then
+                echo "DEPENDENCY_SCAN_UNAVAILABLE: $BASE could not be mounted read-only." | tee -a "$REPORT/APK_DEPENDENCY_AUDIT.txt"
+              fi
+            elif grep -qi 'EROFS' <<< "$INFO"; then
+              fsck.erofs --extract="$MNT" "$IMG" >> "$REPORT/APK_DEPENDENCY_AUDIT.txt" 2>&1 || true
+            fi
+          done
+
+          python3 - "$WORK" "$REPORT" <<'PY'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+
+          work, report = Path(sys.argv[1]), Path(sys.argv[2])
+          manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text(encoding="utf-8"))
+          size_groups = manifest["measured_apk_size_audit"]
+          candidates = {}
+          for group in ("remove_after_dependency_audit", "remove_after_functional_tests", "disable_only", "disable_after_first_setup"):
+              for package, record in size_groups[group]["packages"].items():
+                  candidates[package] = {"group": group, **record}
+
+          roots = {
+              "system": work / "dependency-mount" / "system",
+              "vendor": work / "dependency-mount" / "vendor"
+          }
+          output = report / "APK_DEPENDENCY_AUDIT.txt"
+          lines = [
+              "READ-ONLY static dependency evidence. No APK or image was modified.",
+              f"Candidate Package IDs: {len(candidates)}",
+              ""
+          ]
+          missing = []
+          manifest_dir = report / "apk-manifests"
+          manifest_dir.mkdir(parents=True, exist_ok=True)
+
+          for package, record in sorted(candidates.items()):
+              rel = Path(record["path"])
+              partition = rel.parts[0]
+              root = roots.get(partition)
+              apk = root / Path(*rel.parts[1:]) if root else None
+              if not apk or not apk.is_file():
+                  missing.append((package, record["path"]))
+                  lines.append(f"MISSING APK: {package} | {record['path']}")
+                  continue
+
+              badging = subprocess.run(
+                  ["aapt", "dump", "badging", str(apk)],
+                  text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+              )
+              actual_pkg = re.search(r"^package: name='([^']+)'", badging.stdout, re.M)
+              if not actual_pkg or actual_pkg.group(1) != package:
+                  lines.append(f"PACKAGE_ID_MISMATCH: expected={package} path={record['path']} actual={actual_pkg.group(1) if actual_pkg else 'unreadable'}")
+                  continue
+
+              manifest = subprocess.run(
+                  ["aapt", "dump", "xmltree", str(apk), "AndroidManifest.xml"],
+                  text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+              )
+              safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", package)
+              (manifest_dir / f"{safe_name}.xmltree.txt").write_text(manifest.stdout, encoding="utf-8")
+              text = manifest.stdout
+              shared_uid = re.search(r"sharedUserId[^\\n]*", text)
+              permissions = re.findall(r"E: uses-permission(?:-sdk-23)?", text)
+              services = re.findall(r"E: service(?:-alias)?", text)
+              receivers = re.findall(r"E: receiver", text)
+              providers = re.findall(r"E: provider", text)
+              libraries = re.findall(r"E: uses-library", text)
+              lines.append(
+                  f"{package} | {record['group']} | {record['size_bytes']} bytes | "
+                  f"permissions={len(permissions)} services={len(services)} "
+                  f"receivers={len(receivers)} providers={len(providers)} "
+                  f"uses-libraries={len(libraries)} sharedUID={'YES' if shared_uid else 'NO'} | {record['path']}"
+              )
+
+          text_ext = {".xml", ".rc", ".conf", ".cfg", ".prop", ".json", ".ini", ".kl", ".sh", ".txt"}
+          refs = []
+          for partition, root in roots.items():
+              if not root.is_dir():
+                  continue
+              for file in root.rglob("*"):
+                  if not file.is_file() or file.suffix.lower() not in text_ext:
+                      continue
+                  try:
+                      if file.stat().st_size > 2_000_000:
+                          continue
+                      content = file.read_text(encoding="utf-8", errors="ignore")
+                  except OSError:
+                      continue
+                  for package, record in candidates.items():
+                      if package in content:
+                          refs.append((package, f"{partition}/{file.relative_to(root)}"))
+
+          lines += ["", "## Text configuration references", ""]
+          if refs:
+              lines += [f"- {package}: {path}" for package, path in sorted(set(refs))]
+          else:
+              lines.append("No candidate package IDs found in scanned text configuration files.")
+          lines += [
+              "",
+              "## Interpretation",
+              "",
+              "A missing package, unreadable manifest, declared service/provider, shared UID, or text config reference must be reviewed before removal.",
+              "Absence of a text reference is not proof of no dependency: native code, dynamic intents, system services and vendor RPC may not expose package names in text.",
+              "Live tests for TV input, HDMI/CEC, Bluetooth/audio, tuner, remote, Wi-Fi, Cast, Settings, first boot and recovery are still required."
+          ]
+          output.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          (report / "PACKAGE_TEXT_REFERENCES.tsv").write_text(
+              "package\\tpath\\n" + "\\n".join(f"{p}\\t{f}" for p, f in sorted(set(refs))) + "\\n",
+              encoding="utf-8"
+          )
+          print(output.read_text(encoding="utf-8"))
+
+          if missing:
+              print(f"WARNING: {len(missing)} candidate APK files were missing or unreadable.")
+          PY
+
+          for BASE in system vendor; do
+            MNT="$DEPDIR/$BASE"
+            mountpoint -q "$MNT" && sudo umount "$MNT" || true
+          done
+
       - name: Audit board, panel and certificate references in vendor
         shell: bash
         continue-on-error: true
