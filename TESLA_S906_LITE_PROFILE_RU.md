@@ -213,7 +213,7 @@ DTS Studio Sound остаётся частью штатного аудиотра
 - три системных масштаба анимации по умолчанию 0.5×; настройки остаются пользовательскими;
 - Netflix-приложение и Netflix-specific сервисы исключаются, общие Widevine/HDCP компоненты остаются;
 - сохранены HDMI, CEC, Wi-Fi, Bluetooth, USB, аудио, декодеры, TV input и заводские настройки;
-- сохранить RAM Cleaner MOD v2.0 из репозитория RAM-Cleaner-7 как обычное пользовательское приложение и первую плитку CleanYourTV; package ID сверить из APK manifest. Не запускать его автоматически и не включать автокилл/очистку в фоне. Другие task killer и fake CPU/GPU booster не добавлять.
+- сохранить RAM Cleaner MOD v2.0 из репозитория RAM-Cleaner-7 как обычное пользовательское приложение `com.booster.ram.ramcleaner` и первую плитку CleanYourTV; APK package, размер и SHA-256 подтверждены в `RAM_CLEANER_PAYLOAD.md`. Не запускать его автоматически и не включать автокилл/очистку в фоне. Другие task killer и fake CPU/GPU booster не добавлять.
 
 ### TESLA S906 Lite TV-only — возможный второй вариант
 - ещё меньше предустановленных приложений;
