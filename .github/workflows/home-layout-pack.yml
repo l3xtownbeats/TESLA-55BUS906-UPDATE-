@@ -50,6 +50,18 @@ jobs:
           PY
           unzip -t firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk
 
+      - name: Validate PowerShell installer syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          $source = "firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1"
+          [System.Management.Automation.Language.Parser]::ParseFile($source, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+          Write-Host "PASS: PowerShell installer parses without syntax errors."
       - name: Build provisioning ZIP
         shell: bash
         run: |
