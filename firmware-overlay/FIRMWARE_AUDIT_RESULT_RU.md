@@ -79,7 +79,7 @@ Read-only разбор `_script.bin` выявил команду `mmc erase.p us
 - CleanYourTV: `com.gathin.tvhome`;
 - RAM Cleaner: `com.booster.ram.ramcleaner`.
 
-Снимок реального телевизора ранее показывал активный Home component `com.gathin.tvhome/.MainActivity`. Это доказывает, что CleanYourTV был установлен отдельно от проверенного factory system/vendor образа. Цель Lite MAX: собрать официальный CleanYourTV из upstream, установить его как обычное приложение в `/data/app` и назначить основным HOME; после заставки Android TV должен открываться CleanYourTV. `com.google.android.tvlauncher` можно отключать только после успешного Home handover и холодных загрузок, сохраняя recovery/restore path. Чистая установка сама по себе CleanYourTV не содержит, поэтому нужен provisioning этап.
+Ранее полученный снимок телевизора показывал активный Home component `com.gathin.tvhome/.MainActivity`. Владелец дополнительно подтвердил текущее состояние: CleanYourTV уже установлен и используется как HOME, а Android TV Home уже отключён. Это состояние нельзя повторно «настраивать» или сбрасывать: не переустанавливать CleanYourTV, не переназначать HOME и не включать обратно Android TV Home. Factory system/vendor образ действительно не содержит CleanYourTV; это отдельное пользовательское приложение в `/data/app`. При будущей чистой установке его наличие должно решаться отдельным provisioning только по явному сценарию владельца, а текущая цель — сохранить уже работающий HOME без изменений.
 
 ## RAM Cleaner — только необязательная пользовательская установка
 
