@@ -8,7 +8,6 @@ $Package = "com.gathin.tvhome"
 $CleanerPackage = "com.booster.ram.ramcleaner"
 $Provider = "content://com.gathin.tvhome.theme"
 $ConfigPath = Join-Path $PSScriptRoot "config.json"
-$LauncherApk = Join-Path $PSScriptRoot "..\CleanYourTV\CleanYourTV.apk"
 $RemoteConfig = "/data/local/tmp/tesla-s906-home-config.json"
 $RemoteRevision = "/data/local/tmp/tesla-s906-home-theme-revision"
 
@@ -72,15 +71,22 @@ try {
 
     $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
     if (-not (($packagePath -join [Environment]::NewLine) -match "package:")) {
-        if (-not (Test-Path -LiteralPath $LauncherApk)) {
-            throw "$Package is not installed and CleanYourTV.apk is missing. Include the verified official upstream APK before retrying."
-        }
-        Write-Host "CleanYourTV is absent. Installing the official upstream build as a normal user app."
-        Invoke-Adb -AdbArgs @("install", "-r", $LauncherApk) | Out-Host
-        $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
-        if (-not (($packagePath -join [Environment]::NewLine) -match "package:/data/app/")) {
-            throw "CleanYourTV did not install as a normal /data/app package. No stock launcher was disabled."
-        }
+        throw "$Package is not installed. This configuration-only tool never installs, updates or replaces CleanYourTV."
+    }
+
+    # The TV already uses CleanYourTV as HOME and Android TV Home is managed by the owner.
+    # Check that state; never assign HOME or enable/disable either launcher.
+    $homeBefore = Invoke-Adb -AdbArgs @("shell", "cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.HOME")
+    $homeBeforeText = $homeBefore -join [Environment]::NewLine
+    if ($homeBeforeText -notmatch [regex]::Escape("$Package/")) {
+        throw "CleanYourTV is not the current resolved HOME. This tool will not change HOME or enable Android TV Home. Current resolver: $homeBeforeText"
+    }
+    $disabledPackages = Invoke-Adb -AdbArgs @("shell", "pm list packages -d --user $user")
+    $stockLauncherDisabled = (($disabledPackages -join [Environment]::NewLine) -match '(?m)^package:com\.google\.android\.tvlauncher$')
+    if ($stockLauncherDisabled) {
+        Write-Host "Confirmed: Android TV Home is disabled. Its state will remain unchanged."
+    } else {
+        Write-Warning "Android TV Home is not listed as disabled for this user; its state will not be changed by this tool."
     }
 
     $packageDump = (Invoke-Adb -AdbArgs @("shell", "dumpsys package $Package")) -join [Environment]::NewLine
@@ -243,22 +249,15 @@ try {
         Remove-Item -LiteralPath $localConfig, $localRevision -Force -ErrorAction SilentlyContinue
     }
 
-    # Start and verify the actual HOME Activity before assigning it. The upstream installer
-    # owns the full stock-launcher handover/Home guard; this provisioner never disables it.
-    $start = Invoke-Adb -AdbArgs @("shell", "am start -W -n $Package/.MainActivity")
-    $startText = $start -join [Environment]::NewLine
-    if ($startText -notmatch "Status:\s*ok" -or $startText -match "(?im)^Error") {
-        throw "CleanYourTV HOME Activity did not start successfully: $startText"
-    }
-
-    Invoke-Adb -AdbArgs @("shell", "cmd package set-home-activity --user $user $Package/.MainActivity") | Out-Null
-    $home = Invoke-Adb -AdbArgs @("shell", "cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.HOME")
-    if (($home -join [Environment]::NewLine) -notmatch [regex]::Escape("$Package/")) {
-        throw "Theme is saved, but CleanYourTV did not become the resolved default HOME: $($home -join ' ')"
+    # Read back the current HOME after the theme write; never launch or reassign a HOME component.
+    $homeAfter = Invoke-Adb -AdbArgs @("shell", "cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.HOME")
+    $homeAfterText = $homeAfter -join [Environment]::NewLine
+    if ($homeAfterText -notmatch [regex]::Escape("$Package/")) {
+        throw "Theme was saved, but the existing HOME resolver changed unexpectedly: $homeAfterText"
     }
 
     Write-Host "Theme written and read back successfully."
-    Write-Host "Verified default HOME: $Package"
+    Write-Host "Verified existing HOME (left unchanged): $Package"
     Write-Host "Grid: six columns, installed-app artwork/banner tiles and visible app names."
     Write-Host "MINIMAL GLASS: reduced motion, soft app-colour glow, glass focus and black background."
     Write-Host "Removed/uninstalled apps are not re-added. Existing installed-app order is retained; upstream default favourites are cleared."
@@ -267,8 +266,8 @@ try {
     } else {
         Write-Host "RAM Cleaner is absent; no shortcut is added."
     }
-    Write-Host "Stock launcher remains installed and enabled. This provisioner does not disable it."
-    Write-Warning "The previous external config.json was backed up; private launcher SharedPreferences are not backed up."
+    Write-Host "Android TV Home and existing launcher state were not changed."
+    Write-Warning "The previous external config.json was backed up; private launcher SharedPreferences are not backed up. CleanYourTV APK and HOME assignment were not changed."
     Write-Host "The launcher was not force-stopped, preserving its running remote-control helper services."
     if ($Reboot) {
         Write-Host "Rebooting so Home reads the updated configuration."
