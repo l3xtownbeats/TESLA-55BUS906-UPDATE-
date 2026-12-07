@@ -28,7 +28,7 @@ CleanYourTV собирается GitHub Actions из официального up
 
 ## Низкоресурсный профиль
 
-Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permission, no video, no blur and no background services. Tesla theme: шесть колонок, подписи видны, reduced_motion=true, animations=true, advanced_effects=false, wallpaper=false, ambient_glow=false, show_stats=false. Это снижает лишнюю работу UI/GPU; фактические RAM/CPU/GPU savings нужно измерить на телевизоре, проценты заранее не заявляются.
+Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permission, no video, no blur and no background services. Tesla theme: шесть колонок, подписи видны; reduced_motion=true, animations=true, advanced_effects=false, wallpaper=false, ambient_glow=false, app_glow=false, clock_glow=false, dock_band=false, fade_rows=false, glass_style=rim, show_stats=false. Это снижает лишнюю работу UI/GPU; фактические RAM/CPU/GPU savings нужно измерить на телевизоре, проценты заранее не заявляются.
 
 ## Известная аппаратная конфигурация
 
