@@ -59,11 +59,11 @@
 | `fusion.android.tv.demo` | 7,167,222 | 6.84 | `system/product/priv-app/RetailDisplay/RetailDisplay.apk` |
 | `com.google.android.tvrecommendations` | 6,377,493 | 6.08 | `system/product/priv-app/TVRecommendations/TVRecommendations.apk` |
 | `com.google.android.backdrop` | 5,604,083 | 5.34 | `system/product/priv-app/Backdrop/Backdrop.apk` |
-| `com.google.android.syncadapters.calendar` | 2,934,347 | 2.80 | `system/product/app/GoogleCalendarSyncAdapter/GoogleCalendarSyncAdapter.apk` |
 | `com.android.deskclock` | 4,614,702 | 4.40 | `system/product/app/DeskClock/DeskClock.apk` |
 | `com.tianci.localmedia` | 4,438,335 | 4.23 | `system/product/app/SkyLocalMedia/SkyLocalMedia.apk` |
 | `com.mediatek.partner.netflix` | 3,376,489 | 3.22 | `system/product/app/NetflixLaunchService/NetflixLaunchService.apk` |
 | `com.smartdevice.duplebluetooth` | 3,248,075 | 3.10 | `system/app/BluetoothAudio/BluetoothAudio.apk` |
+| `com.google.android.syncadapters.calendar` | 2,934,347 | 2.80 | `system/product/app/GoogleCalendarSyncAdapter/GoogleCalendarSyncAdapter.apk` |
 | `com.google.android.tv.bugreportsender` | 2,734,709 | 2.61 | `system/product/app/BugReportSender/BugReportSender.apk` |
 | `com.facebook.katana` | 2,529,178 | 2.41 | `system/app/FacebookWatch/FacebookWatch.apk` |
 | `com.liskovsoft.leankeyboard` | 2,364,134 | 2.25 | `system/app/LeanKeyKeyboard/LeanKeyKeyboard.apk` |
