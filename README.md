@@ -52,7 +52,8 @@ Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permiss
 - Rounded directory-use snapshot for 43 candidate app folders totals approximately **679.76 MiB**, including nearby OAT/compiled files; this is rounded `du -h` evidence, not exact byte-for-byte reclaim.
 - Отдельно обнаружены два варианта `com.mediatek.wwtv.setupwizard`; нельзя удалять один до проверки региональной и панельной конфигурации.
 
-Отчёт с полными package IDs, путями и размерами: `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`. Матрица удаления и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`; машиночитаемый manifest: `firmware-overlay/apk-cleanup-manifest.json`.
+Отчёт с полными package IDs, путями и размерами: `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`.
+- Дополнительно в MStar raw partitions найдено до **339.72 MiB** теоретических free-block/padding bytes (3rd_rw, swconfig, linux_rootfs_a, 3rd_a, tvservice). Это не removable apps: там есть DLNA/Freeview/Dolby/DRM and board config, поэтому допустим только проверенный image repack с неизменной eMMC partition geometry; RAR download saving пока не измерен. Матрица удаления и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`; машиночитаемый manifest: `firmware-overlay/apk-cleanup-manifest.json`.
 
 Крупнейшие подтверждённые места-кандидаты: SwaiotHomeTV 84.34 MiB, Netflix 79.01 MiB, Prime Video 73.18 MiB, QJY Browser 60.29 MiB, E-POP 45.73 MiB, Google/Katniss 44.15 MiB и YouTube TV 41.07 MiB. Системные Google/MediaTek TV services, Cast, WebView/Trichrome, codecs, Play Store/GMS, DRM/HDCP, DTS, HDMI/CEC, tuner, panel/PQ/AQ и security chain находятся в protected keep-list.
 
