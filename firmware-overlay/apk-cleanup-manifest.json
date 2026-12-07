@@ -177,7 +177,7 @@
         "com.mstar.netflixobserver": {
           "size_bytes": 1166368,
           "path": "system/product/app/MNetflixObserver/MNetflixObserver.apk",
-          "sha256": "fd4c3523d63cc34e1077ebae2504ee7bf3b9771876881d69790b86f0d"
+          "sha256": "fd4c3523d63cc34b1ce274e1077ebae2504ee7bf3b9771876881d69790b86f0d"
         },
         "com.mediatek.partner.netflix": {
           "size_bytes": 3376489,
