@@ -58,15 +58,29 @@ jobs:
           records = {}
           for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
               records.update(audit[group]["packages"])
-          expected_paths = {
-              "com.facebook.katana": "system/app/FacebookWatch/FacebookWatch.apk",
-              "com.smartdevice.recommendation": "system/app/DailyPlay/DailyPlay.apk",
-              "com.smartdevice.acr.recommendation": "system/app/AcrRecommendation/AcrRecommendation.apk",
-              "fusion.android.tv.demo": "system/product/priv-app/RetailDisplay/RetailDisplay.apk",
+          expected_records = {
+              "com.facebook.katana": (
+                  "system/app/FacebookWatch/FacebookWatch.apk",
+                  "d98a20e631b96c4d7230f756ebd70e46efa92df2720bd230f0d9880538f39663",
+              ),
+              "com.smartdevice.recommendation": (
+                  "system/app/DailyPlay/DailyPlay.apk",
+                  "f050c0b452fcbe407c97a31a3911948c2c892f191e5157d21971f95cb1b06637",
+              ),
+              "com.smartdevice.acr.recommendation": (
+                  "system/app/AcrRecommendation/AcrRecommendation.apk",
+                  "e408730b846f2f801ecf7c34249581bc5619f13ac31605fcbcaf66e44c26b9ce",
+              ),
+              "fusion.android.tv.demo": (
+                  "system/product/priv-app/RetailDisplay/RetailDisplay.apk",
+                  "aac41f630fce63c1938e5be3b55d5c28b81b50c878198bc99d19d39efb74ec58",
+              ),
           }
-          for package, path in expected_paths.items():
-              assert records[package]["path"] == path, (package, records[package]["path"])
-              assert int(records[package]["size_bytes"]) > 0, package
+          for package, (path, sha256) in expected_records.items():
+              record = records[package]
+              assert record["path"] == path, (package, record["path"])
+              assert int(record["size_bytes"]) > 0, package
+              assert record.get("sha256") == sha256, (package, record.get("sha256"))
           total = sum(int(records[p]["size_bytes"]) for p in expected)
           assert total == 18438924, f"Unexpected APK byte total: {total}"
           print(f"Preflight passed: exactly 4 approved packages, {total} APK bytes")
