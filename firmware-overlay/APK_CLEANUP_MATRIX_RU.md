@@ -105,6 +105,8 @@
 
 ## Release gate
 
-Заводской BIN — MStar `SW4H`, содержит `MBOOT`, `MBOOTBAK`, `vbmeta`, `vbmeta_system`, `tvconfig`, `tvcertificate` и динамические system/vendor partitions. Read-only аудит обнаружил Secure Boot / RSA / SHA / AVB verification symbols; `vbmeta` использует `SHA256_RSA4096`. Удаление или замена файлов изменит хэши содержимого и требует подписи, принимаемой OEM boot/update verifier. Ветка не содержит подтверждённого OEM private signing key. Поэтому до подтверждения доверенной подписи, восстановления и теста на точном TESLA 9K53G/55G7A **не выдавать изменённый BIN как готовый прошивочный UPDATE и не отключать verification**.
+Заводской BIN — MStar `SW4H`, содержит `MBOOT`, `MBOOTBAK`, `vbmeta`, `vbmeta_system`, `tvconfig`, `tvcertificate` и динамические system/vendor partitions. Read-only аудит обнаружил Secure Boot / RSA / SHA / AVB verification symbols; `vbmeta` использует `SHA256_RSA4096` с fingerprint встроенного публичного ключа `2597c218aae470a130f61162feaae70afd97f011`. Проверка встроенной подписи структуры vbmeta прошла, но проверка descriptors завершилась ошибкой; это не доказывает OEM trust. Подтверждённого OEM private signing key в ветке нет.
+
+
 
 Не изменять ради экономии `tvcertificate`, `tvconfig`, MBOOT, vbmeta, recovery, FRC, PQ/AQ, EDID, TCON, gamma, panel timing, audio calibration, DRM/HDCP или пользовательские ключи.
