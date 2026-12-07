@@ -410,11 +410,11 @@ RAM Cleaner (`com.booster.ram.ramcleaner`) не входит в firmware, system
 Желаемый default: реальная аппаратная motion interpolation через штатный TV/PQ pipeline. Включать только после read-only подтверждения capability на точной Tesla 9K53G/55G7A и восстановления штатного setter/API. В сохранённом MEMC аудите найдены MJC UI/API symbols и уровни Off/Low/Mid/High, но runtime capability getters и синтез промежуточных кадров на физическом ТВ не проверены. Factory Menu item MEMC LD run led не подтверждён как control интерполяции и должен оставаться без изменений. Не записывать случайные settings/sysfs/PQ/NVRAM значения и не показывать фиктивное состояние MEMC Вкл. См. firmware-overlay/MEMC_DEFAULT_POLICY_RU.md.
 
 **Статус provisioning build — PASS (2026-12-07):**
-- GitHub Actions run #19: `47880151246`; commit `20ef876c879cdae23e014cf550b8d837b5401a70`; все 11 рабочих шагов завершились success: upstream unit tests, lint, release APK, package/HOME/Leanback manifest checks, config validation, PowerShell syntax, ZIP packaging и upload.
-- CleanYourTV release APK: 589,193 bytes; package `com.gathin.tvhome`; SHA-256 `1d20115bfc444f83867fe56c96c1f715bd31797729543a10ed5d5a779e99372b`.
-- RAM Cleaner APK в новом CleanYourTV provisioning ZIP отсутствует; его устанавливает владелец самостоятельно.
-- Provisioning ZIP: 480,098 bytes; SHA-256 `436f91bca4e9bd19476fb5f5d55dde89fcbb16663e2e46c9383c289c2f6a3f7b`; внутренний ZIP прошёл `unzip -t`, ошибки архива отсутствуют.
-- GitHub Actions artifact ID `16087306425`, run URL: https://github.com/l3xtownbeats/TESLA-55BUS906-UPDATE-/actions/runs/47880151246/artifacts/16087306425.
+- GitHub Actions run #25: `47889141192`; commit `3c8b52bc5345c365873dddfa62fb08d581337cf9`; unit tests, lint, release APK, HOME/Leanback manifest checks, config validation, PowerShell syntax, ZIP packaging и upload завершились success.
+- CleanYourTV release APK: 589,193 bytes; package `com.gathin.tvhome`; SHA-256 `2afa42d974851671a398371298b7ae597dc76e113a6151db8a838cccf2d4a610`.
+- RAM Cleaner APK в provisioning ZIP отсутствует; владелец устанавливает его самостоятельно. В конфиге сохранён только optional package preference.
+- Вложенный provisioning ZIP: 442,749 bytes; SHA-256 `64d7bc32896c85a06eafa0fc5a8b9b25a2e1b69acb8e62b8b3800f50ce83d719`; `unzip -t` прошёл без ошибок.
+- GitHub Actions artifact ID `16090884048`, run URL: https://github.com/l3xtownbeats/TESLA-55BUS906-UPDATE-/actions/runs/47889141192.
 
 Это **отдельный provisioning ZIP для CleanYourTV + темы; RAM Cleaner в него не входит**, а не flashable firmware BIN. APK ещё не установлены на физический Tesla S906; HOME handover, отключение стокового HOME, визуальная раскладка, пульт, Live TV/HDMI/audio/4K/HDR, Play Store и реальные RAM/CPU/GPU замеры требуют теста на телевизоре. System/vendor APK removal, repack и безопасный OTA/USB UPDATE остаются незавершёнными.
 
