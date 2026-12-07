@@ -1,0 +1,6 @@
+# Only these non-feature/demo packages may enter the first offline trim staging pass.
+# Removal still fails closed if any direct references are found in the remaining system.
+com.facebook.katana
+com.smartdevice.recommendation
+com.smartdevice.acr.recommendation
+fusion.android.tv.demo
