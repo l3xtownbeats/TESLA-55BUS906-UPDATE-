@@ -459,199 +459,50 @@ jobs:
           path: ${{ runner.temp }}/tesla-fw/report/
           if-no-files-found: warn
           retention-days: 14
-
-  validate-ram-cleaner-user-payload:
+validate-optional-cleaner-policy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      - name: Checkout staged overlay
+      - name: Checkout policy and theme sources
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Set up Android build tools
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'build-tools;35.0.0'
-
-      - name: Verify RAM Cleaner APK
+      - name: Verify RAM Cleaner remains optional and user-managed
         shell: bash
         run: |
           set -euo pipefail
-          APK="firmware-overlay/RAMCleaner/RAMCleaner.apk"
-          REPORT="$RUNNER_TEMP/RAM_CLEANER_APK_AUDIT.txt"
-          test -s "$APK"
-          {
-            echo "=== RAM Cleaner APK audit ==="
-            echo "Path: $APK"
-            stat -c '%s bytes' "$APK"
-            sha256sum "$APK"
-            echo
-            echo "=== ZIP integrity ==="
-            unzip -t "$APK"
-            echo
-            echo "=== Android package metadata ==="
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
-            echo
-            echo "=== Declared permissions ==="
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK"
-            echo
-            echo "=== APK signature verification ==="
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          } | tee "$REPORT"
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
 
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          grep -Fq "package: name='com.booster.ram.ramcleaner'" <<< "$BADGING" || {
-            echo "ERROR: APK package name does not match the retained TV package." >&2
-            exit 10
-          }
+          package = "com.booster.ram.ramcleaner"
+          apk = Path("firmware-overlay/RAMCleaner/RAMCleaner.apk")
+          old_payload = Path("firmware-overlay/RAM_CLEANER_PAYLOAD.md")
+          policy = Path("firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md")
+          config_path = Path("firmware-overlay/tvhome-theme/config.json")
+          installer_path = Path("firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1")
 
-          MIN_SDK="$(sed -n "s/.*sdkVersion:'\([0-9][0-9]*\)'.*/\1/p" <<< "$BADGING" | head -n 1)"
-          test -n "$MIN_SDK" || {
-            echo "ERROR: Could not read APK minSdkVersion." >&2
-            exit 11
-          }
-          if (( MIN_SDK > 29 )); then
-            echo "ERROR: APK minSdkVersion=$MIN_SDK is newer than TV Android API 29." >&2
-            exit 12
-          fi
+          assert not apk.exists(), f"Forbidden bundled APK found: {apk}"
+          assert not old_payload.exists(), f"Obsolete payload manifest found: {old_payload}"
+          assert policy.is_file(), "Optional-app policy is missing"
+          cfg = json.loads(config_path.read_text(encoding="utf-8"))
+          assert cfg.get("dock_apps", [None])[0] == package
+          assert cfg.get("library_apps", [None])[0] == package
 
-      - name: Upload RAM Cleaner APK audit
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TESLA-S906-RAM-Cleaner-APK-audit
-          path: ${{ runner.temp }}/RAM_CLEANER_APK_AUDIT.txt
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Audit board, panel and certificate references in vendor
-        shell: bash
-        continue-on-error: true
-        run: |
-          set -uo pipefail
-          WORK="$RUNNER_TEMP/tesla-fw"
-          VENDOR="$WORK/logical/vendor.img"
-          MOUNT="$WORK/vendor-audit-mount"
-          REPORT="$WORK/report/VENDOR_CONFIG_AUDIT.txt"
-          mkdir -p "$MOUNT" "$WORK/report"
-          {
-            echo "=== Read-only vendor board / panel / certificate configuration ==="
-            if [[ ! -s "$VENDOR" ]]; then
-              echo "ERROR: vendor.img not found; no configuration files inspected."
-              exit 0
-            fi
-            file "$VENDOR"
-            sha256sum "$VENDOR"
-          } | tee "$REPORT"
+          installer = installer_path.read_text(encoding="utf-8")
+          assert 'pm path $CleanerPackage' in installer
+          assert "Never install, update, enable, restore or remove it." in installer
+          for line in installer.splitlines():
+              low = line.lower()
+              if line.lstrip().startswith("#"):
+                  continue
+              if "cleanerpackage" in low and re.search(r"\\b(install|enable|restore|uninstall)\\b", low):
+                  raise AssertionError(f"Installer command touches optional Cleaner: {line}")
 
-          if ! sudo mount -o loop,ro,noload "$VENDOR" "$MOUNT" 2>> "$REPORT"; then
-            echo "ERROR: vendor.img could not be mounted read-only." | tee -a "$REPORT"
-            exit 0
-          fi
-          trap 'sudo umount "$MOUNT" 2>/dev/null || true' EXIT
+          print("PASS: RAM Cleaner APK/payload absent.")
+          print("PASS: only optional first-tile package preference remains.")
+          print("PASS: installer inspects package state but never installs or restores it.")
+          PY
 
-          for REL in \
-            tvconfig/config/board.ini \
-            tvconfig/config/model/Customer_1.ini \
-            tvconfig/config/SKY_Version/board_version.ini \
-            tvconfig/config/SKY_Version/panel_version.ini \
-            tvconfig/config/SKY_Version/pq_version.ini \
-            tvconfig/config/SKY_Version/aq_version.ini \
-            tvconfig/config/SKY_Version/edid_version.ini \
-            tvcertificate/hashkey.sign; do
-            SRC="$MOUNT/$REL"
-            [[ -f "$SRC" ]] || continue
-            {
-              echo
-              echo "=== $REL ==="
-              stat -c "%n %s bytes" "$SRC"
-              file "$SRC"
-              sha256sum "$SRC"
-              if [[ "$REL" == *hashkey.sign ]]; then
-                echo "Certificate/signature payload is not printed; first 64 bytes only:"
-                xxd -g1 -l 64 "$SRC"
-              else
-                sed -n "1,220p" "$SRC"
-              fi
-            } | tee -a "$REPORT"
-          done
-
-          echo >> "$REPORT"
-          echo "=== Nearby vendor configuration filenames ===" >> "$REPORT"
-          find "$MOUNT/tvconfig" -maxdepth 5 -type f \( -iname "*panel*" -o -iname "*board*" -o -iname "*pq*" -o -iname "*aq*" -o -iname "*tcon*" -o -iname "*edid*" \) -printf "%P %s bytes\n" 2>/dev/null | sort | head -n 240 | tee -a "$REPORT" || true
-
-          sudo umount "$MOUNT" 2>/dev/null || true
-          trap - EXIT
-      - name: Upload firmware audit report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TESLA-S906-firmware-audit
-          path: ${{ runner.temp }}/tesla-fw/report/
-          if-no-files-found: warn
-          retention-days: 14
-
-  validate-ram-cleaner-overlay:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout staged overlay
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Set up Android build tools
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'build-tools;35.0.0'
-
-      - name: Verify RAM Cleaner APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="firmware-overlay/RAMCleaner/RAMCleaner.apk"
-          REPORT="$RUNNER_TEMP/RAM_CLEANER_APK_AUDIT.txt"
-          test -s "$APK"
-          {
-            echo "=== RAM Cleaner APK audit ==="
-            echo "Path: $APK"
-            stat -c '%s bytes' "$APK"
-            sha256sum "$APK"
-            echo
-            echo "=== ZIP integrity ==="
-            unzip -t "$APK"
-            echo
-            echo "=== Android package metadata ==="
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
-            echo
-            echo "=== Declared permissions ==="
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK"
-            echo
-            echo "=== APK signature verification ==="
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          } | tee "$REPORT"
-
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          grep -Fq "package: name='com.booster.ram.ramcleaner'" <<< "$BADGING" || {
-            echo "ERROR: APK package name does not match the retained TV package." >&2
-            exit 10
-          }
-
-          MIN_SDK="$(sed -n "s/.*sdkVersion:'\([0-9][0-9]*\)'.*/\1/p" <<< "$BADGING" | head -n 1)"
-          test -n "$MIN_SDK" || {
-            echo "ERROR: Could not read APK minSdkVersion." >&2
-            exit 11
-          }
-          if (( MIN_SDK > 29 )); then
-            echo "ERROR: APK minSdkVersion=$MIN_SDK is newer than TV Android API 29." >&2
-            exit 12
-          fi
-
-      - name: Upload RAM Cleaner APK audit
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TESLA-S906-RAM-Cleaner-APK-audit
-          path: ${{ runner.temp }}/RAM_CLEANER_APK_AUDIT.txt
-          if-no-files-found: warn
-          retention-days: 14
