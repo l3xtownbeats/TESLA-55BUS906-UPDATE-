@@ -54,7 +54,6 @@ jobs:
               "com.amazon.amazonvideo.livingroom",
               "com.qjy.browser",
               "com.smartdevice.epopplayer",
-              "com.google.android.katniss",
               "com.google.android.youtube.tv",
               "com.google.android.videos",
               "com.google.android.play.games",
@@ -93,7 +92,7 @@ jobs:
           assert safe == expected, f"Unexpected trim allow-list: {sorted(safe)}"
           manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())
           assert set(manifest.get("owner_approved_remove_35", [])) == expected
-          assert manifest.get("owner_approved_remove_35_apk_bytes") == 577516265
+          assert manifest.get("owner_approved_remove_35_apk_bytes") == 531220889
           audit = manifest["measured_apk_size_audit"]
           records = {}
           for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
@@ -104,8 +103,8 @@ jobs:
               digest = record.get("sha256", "")
               assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower()), (package, digest)
           total = sum(int(records[p]["size_bytes"]) for p in expected)
-          assert total == 577516265, f"Unexpected APK byte total: {total}"
-          print(f"Preflight passed: exactly 35 owner-approved packages, {total} APK bytes")
+          assert total == 531220889, f"Unexpected APK byte total: {total}"
+          print(f"Preflight passed: exactly 34 owner-approved packages, {total} APK bytes")
           PY
 
       - name: Validate source archive and original MStar BIN
