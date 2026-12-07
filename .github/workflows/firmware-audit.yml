@@ -1,0 +1,125 @@
+name: TESLA S906 firmware audit
+
+on:
+  push:
+    branches:
+      - lite-firmware-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout firmware parts
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full binwalk file xxd
+
+      - name: Validate multipart archive and extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="MstarUpgrade_no_tvcertificatetvconfig_20220601"
+          WORK="$RUNNER_TEMP/tesla-fw"
+          mkdir -p "$WORK/extracted" "$WORK/report"
+
+          # The repository stores volume 022 under its short alias.
+          test -f part022.rar
+          cp part022.rar "${BASE}.part022.rar"
+
+          for n in $(seq -w 1 37); do
+            f="${BASE}.part${n}.rar"
+            if [[ ! -s "$f" ]]; then
+              echo "MISSING_VOLUME=$f" | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+              exit 2
+            fi
+          done
+
+          {
+            echo "=== TESLA S906 firmware source archive ==="
+            echo "Repository: l3xtownbeats/TESLA-55BUS906-UPDATE-"
+            echo "Expected volumes: 001..037"
+            echo "part022 source alias: part022.rar"
+            echo
+            echo "=== Per-volume SHA-256 ==="
+          } > "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          for n in $(seq -w 1 37); do
+            f="${BASE}.part${n}.rar"
+            stat -c '%n %s bytes' "$f" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+            sha256sum "$f" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          done
+
+          echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          echo "=== Multipart archive integrity test ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          7z t "${BASE}.part001.rar" 2>&1 | tee "$WORK/report/7z-test.log"
+          cat "$WORK/report/7z-test.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          echo "=== Extraction ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          7z x "${BASE}.part001.rar" -o"$WORK/extracted" -y 2>&1 | tee "$WORK/report/7z-extract.log"
+          cat "$WORK/report/7z-extract.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          echo "=== Extracted files ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          find "$WORK/extracted" -type f -printf '%p %s bytes\n' | sort | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          mapfile -t bins < <(find "$WORK/extracted" -type f \( -iname 'MstarUpgrade.bin' -o -iname '*.bin' \) -size +1M | sort)
+          if [[ "${#bins[@]}" -eq 0 ]]; then
+            echo "No large BIN payload found after extraction." | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+            exit 3
+          fi
+
+          for f in "${bins[@]}"; do
+            {
+              echo
+              echo "=== BIN payload: $f ==="
+              stat -c '%s bytes' "$f"
+              sha256sum "$f"
+              file "$f"
+              echo "-- First 512 bytes --"
+              xxd -g1 -l 512 "$f"
+              echo "-- Identity/version strings --"
+              strings -a -n 8 "$f" | grep -Ei 'TESLA|SW4H|9K53G|55G7A|MT9602|QTG3\.200617|A\.10\.0\.0|MstarUpgrade|MBOOT|tvcert|tvconfig' | head -n 250 || true
+            } | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+          done
+
+          echo "$WORK" > "$RUNNER_TEMP/tesla-fw-workdir.txt"
+
+      - name: Build and run read-only firmware container extractor
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          WORK="$(cat "$RUNNER_TEMP/tesla-fw-workdir.txt")"
+          BIN="$(find "$WORK/extracted" -type f \( -iname 'MstarUpgrade.bin' -o -iname '*.bin' \) -size +1M | sort | head -n 1)"
+          git clone --depth 1 https://github.com/theubusu/unixtract.git "$RUNNER_TEMP/unixtract"
+          cargo build --release --manifest-path "$RUNNER_TEMP/unixtract/Cargo.toml"
+          mkdir -p "$WORK/unixtract"
+          "$RUNNER_TEMP/unixtract/target/release/unixtract" -o dump_dec_hdrs "$BIN" "$WORK/unixtract" 2>&1 | tee "$WORK/report/unixtract.log"
+          {
+            echo
+            echo "=== unixtract result ==="
+            cat "$WORK/report/unixtract.log"
+            echo
+            echo "=== Extractor output files ==="
+            find "$WORK/unixtract" -type f -printf '%p %s bytes\n' | sort
+          } >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-firmware-audit
+          path: ${{ runner.temp }}/tesla-fw/report/
+          if-no-files-found: warn
+          retention-days: 14
