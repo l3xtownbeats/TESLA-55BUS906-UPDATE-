@@ -173,6 +173,15 @@ jobs:
           cp "$IMAGE" "$GITHUB_WORKSPACE/system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img"
           cp -a "$WORK/report" "$GITHUB_WORKSPACE/trim-reports"
 
+      - name: Upload diagnostics even when trim is blocked
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-trim-diagnostics
+          path: ${{ runner.temp }}/tesla-trim/report/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Package staging artifact (not firmware UPDATE)
         shell: bash
         run: |
