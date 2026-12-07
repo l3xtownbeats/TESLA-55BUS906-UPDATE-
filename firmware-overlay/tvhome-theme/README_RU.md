@@ -28,13 +28,13 @@ RAM Cleaner APK в ZIP отсутствует. Скрипт не устанав�
 
 ## RAM Cleaner — самостоятельная установка владельцем
 
-Package ID: com.booster.ram.ramcleaner. Профиль не задаёт список приложений по умолчанию. Скрипт сохраняет существующие dock_apps/library_apps в исходном порядке, исключает пакеты, отсутствующие в списке установленных для текущего Android-пользователя, и добавляет RAM Cleaner первым только если он уже установлен. Если пакета нет, ярлык не создаётся. APK в ZIP отсутствует; installer не выполняет adb install/pm enable и не восстанавливает удалённые приложения.
+Package ID: com.booster.ram.ramcleaner. Профиль не задаёт список приложений по умолчанию. Скрипт сохраняет существующие dock_apps/library_apps в исходном порядке и исключает пакеты, отсутствующие у активного Android-пользователя. RAM Cleaner добавляется первым только если он уже установлен и прежний список ярлыков существует. Если списка или пакета нет, новая запись не создаётся. APK в ZIP отсутствует; installer не выполняет adb install/pm enable и не восстанавливает удалённые приложения.
 
 ## Порядок применения
 
 1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 / .sh из CleanYourTV.
 2. Запустить APPLY_TESLA_HOME_THEME.ps1. Он устанавливает только CleanYourTV, если приложение отсутствует; прежний CleanYourTV APK не заменяет и резервирует предыдущий theme JSON.
-3. Скрипт применяет MINIMAL GLASS, проверяет read-back ThemeProvider и назначение HOME. Сам скрипт не отключает Google TV Launcher; guarded handover выполняет upstream installer.
+3. Скрипт применяет MINIMAL GLASS, сверяет прежние app lists с pm list packages активного пользователя, сохраняет порядок оставшихся пакетов и не возвращает удалённые приложения. Затем проверяет read-back ThemeProvider и назначение HOME. Сам скрипт не отключает Google TV Launcher; guarded handover выполняет upstream installer.
 4. Перезагрузить телевизор и проверить TESLA → Android TV → CleanYourTV, Wi-Fi status, фокус плиток, подписи кнопок, D-pad, OK, Inputs, Settings, Live TV, HDMI/CEC, DTS, 4K60/HDR и возврат из приложений.
 
 ## Ограничения
