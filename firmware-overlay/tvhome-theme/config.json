@@ -39,5 +39,7 @@
   "show_inputs_pill": true,
   "show_network_pill": true,
   "show_stats": false,
-  "live_tv_package": "com.smartdevice.livetv"
+  "live_tv_package": "com.smartdevice.livetv",
+  "dock_apps": [],
+  "library_apps": []
 }
