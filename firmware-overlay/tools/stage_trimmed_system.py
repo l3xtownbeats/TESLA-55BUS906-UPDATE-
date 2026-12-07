@@ -95,7 +95,7 @@ def resolve_manifest_apk_path(mount: Path, system_root: Path, relative: str) -> 
     rel = Path(relative)
     if rel.is_absolute() or ".." in rel.parts:
         raise RuntimeError(f"Unsafe manifest path: {relative}")
-    candidates = [safe_join(mount, relative)]
+    candidates = [safe_join(system_root, relative)]
     if rel.parts and rel.parts[0] == "system":
         candidates.append(safe_join(system_root, str(Path(*rel.parts[1:]))))
     existing = [candidate for candidate in candidates if candidate.is_file()]
