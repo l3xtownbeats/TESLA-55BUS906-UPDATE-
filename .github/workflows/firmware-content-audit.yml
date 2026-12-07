@@ -152,9 +152,9 @@ jobs:
           report.mkdir(parents=True, exist_ok=True)
           apk_rows, file_rows = [], []
           rules = [
-            ("REMOVE_BY_USER_DECISION", re.compile(r"^(com\\.netflix\\.ninja|com\\.mstar\\.netflixobserver|com\\.mediatek\\.partner\\.netflix)$", re.I)),
+            ("REMOVE_BY_USER_DECISION", re.compile(r"^(com\.netflix\.ninja|com\.mstar\.netflixobserver|com\.mediatek\.partner\.netflix)$", re.I)),
             ("REMOVE_AFTER_DEPENDENCY_AUDIT", re.compile(r"(facebook|primevideo|amazonvideo|playgames|playmovies|youtube|epop|dailyplay|qjy|emanual|oceanus.*(demo|market|media)|swaiot|retaildemo|recommend|speedchannels|backdrop|htmlviewer)", re.I)),
-            ("DISABLE_ONLY_UNTIL_OTA_DEPENDENCY_PROVEN", re.compile(r"^(com\\.android\\.dynsystem|com\\.smartdevice\\.speedchannels)$", re.I)),
+            ("DISABLE_ONLY_UNTIL_OTA_DEPENDENCY_PROVEN", re.compile(r"^(com\.android\.dynsystem|com\.smartdevice\.speedchannels)$", re.I)),
           ]
           for p in root.rglob("*"):
             if not p.is_file(): continue
@@ -175,8 +175,8 @@ jobs:
           apk_rows.sort(key=lambda x:x["size_bytes"],reverse=True)
           file_rows.sort(reverse=True)
           (report/"APK_PACKAGE_INVENTORY.json").write_text(json.dumps(apk_rows,ensure_ascii=False,indent=2),encoding="utf-8")
-          (report/"APK_PACKAGE_INVENTORY.tsv").write_text("package\\tlabel\\tversionCode\\tversionName\\tsize_bytes\\tpartition/path\\tsha256\\tcandidate_class\\n"+"\\n".join("\\t".join(str(a.get(k,"")) for k in ("package","label","versionCode","versionName","size_bytes","path","sha256","candidate_class")) for a in apk_rows)+"\\n",encoding="utf-8")
-          (report/"LARGEST_FILES.tsv").write_text("size_bytes\\tpath\\n"+"\\n".join(f"{n}\\t{p}" for n,p in file_rows[:500])+"\\n",encoding="utf-8")
+          (report/"APK_PACKAGE_INVENTORY.tsv").write_text("package\tlabel\tversionCode\tversionName\tsize_bytes\tpartition/path\tsha256\tcandidate_class\n"+"\n".join("\t".join(str(a.get(k,"")) for k in ("package","label","versionCode","versionName","size_bytes","path","sha256","candidate_class")) for a in apk_rows)+"\n",encoding="utf-8")
+          (report/"LARGEST_FILES.tsv").write_text("size_bytes\tpath\n"+"\n".join(f"{n}\t{p}" for n,p in file_rows[:500])+"\n",encoding="utf-8")
           lines=["# TESLA S906 — size and debloat audit","",f"Extracted APKs with package metadata: {len(apk_rows)}","## Largest APKs",""]
           for a in apk_rows[:100]:
             lines.append(f"- {a['size_bytes']:,} bytes — {a['package']} — {a['label']} — {a['path']} — {a.get('candidate_class','KEEP_OR_REVIEW')}")
@@ -186,13 +186,13 @@ jobs:
           "- Android OTA/Dynamic System Update and all MBOOT/recovery/security components remain until the native update path is fully mapped.",
           "- This report is a read-only inventory, not proof that any package is safe to remove.",
           "","Preserve board/panel identity, tvcertificate, tvconfig, panel/PQ/AQ/EDID calibration and /data."]
-          (report/"TRIM_CANDIDATES_RU.md").write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+          (report/"TRIM_CANDIDATES_RU.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
           with (report/"PARTITION_USAGE.tsv").open("w",encoding="utf-8") as o:
-            o.write("partition\\tbytes\\tfiles\\n")
+            o.write("partition\tbytes\tfiles\n")
             for part in sorted(root.iterdir()):
               if part.is_dir():
                 fs=[x for x in part.rglob("*") if x.is_file()]
-                o.write(f"{part.name}\\t{sum(x.stat().st_size for x in fs)}\\t{len(fs)}\\n")
+                o.write(f"{part.name}\t{sum(x.stat().st_size for x in fs)}\t{len(fs)}\n")
           print(f"Inventoried {len(apk_rows)} APK packages and {len(file_rows)} files.")
           PY
 
