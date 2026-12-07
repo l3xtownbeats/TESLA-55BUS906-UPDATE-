@@ -49,6 +49,7 @@ Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permiss
 - 32 кандидата на физическое удаление после reverse-dependency audit: **568,922,303 bytes / 542.57 MiB**.
 - 11 кандидатов, которые можно удалять только после функциональных испытаний: **65,753,152 bytes / 62.71 MiB**.
 - Верхняя сумма APK файлов в двух группах — **634,675,455 bytes / 605.27 MiB**. Это объём исходных APK, не обещание такого же уменьшения готового BIN/RAR.
+- Rounded directory-use snapshot for 42 candidate app folders totals approximately **674.66 MiB**, including nearby OAT/compiled files; this is rounded `du -h` evidence, not exact byte-for-byte reclaim.
 - Отдельно обнаружены два варианта `com.mediatek.wwtv.setupwizard`; нельзя удалять один до проверки региональной и панельной конфигурации.
 
 Отчёт с полными package IDs, путями и размерами: `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`. Матрица удаления и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`; машиночитаемый manifest: `firmware-overlay/apk-cleanup-manifest.json`.
