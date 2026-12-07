@@ -259,7 +259,7 @@ def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]
             with zipfile.ZipFile(path) as archive:
                 dex_entries = [
                     name for name in archive.namelist()
-                    if re.fullmatch(r"(?:.*/)?classes(?:[2-9][0-9]*)?\\.dex", name)
+                    if re.fullmatch(r"(?:.*/)?classes(?:[2-9][0-9]*)?\.dex", name)
                 ]
                 for entry in dex_entries:
                     try:
