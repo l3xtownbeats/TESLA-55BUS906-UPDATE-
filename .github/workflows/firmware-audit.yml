@@ -126,6 +126,53 @@ jobs:
           } >> "$WORK/report/FIRMWARE_AUDIT.txt"
 
 
+      - name: Inspect large opaque MStar partitions (read-only)
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          WORK="$RUNNER_TEMP/tesla-fw"
+          OUT="$WORK/unixtract"
+          REPORT="$WORK/report/OPAQUE_MSTAR_PARTITION_AUDIT.txt"
+          mkdir -p "$WORK/opaque" "$WORK/report"
+          {
+            echo "=== Opaque MStar partition inventory — read-only ==="
+            echo "No partition data is changed or removed."
+            for NAME in linux_rootfs_a 3rd_a 3rd_rw tvservice upgrade cache swconfig; do
+              IMG="$OUT/$NAME.bin"
+              [[ -s "$IMG" ]] || continue
+              echo
+              echo "=== $NAME ==="
+              stat -c '%n %s bytes' "$IMG"
+              sha256sum "$IMG"
+              file -k "$IMG"
+              echo "-- blkid probe --"
+              blkid -p "$IMG" 2>&1 || true
+              echo "-- binwalk signatures (first 120 lines) --"
+              binwalk -B "$IMG" 2>&1 | head -n 120 || true
+              FTYPE="$(file -b "$IMG" 2>/dev/null || true)"
+              if grep -qi 'ext[234] filesystem' <<< "$FTYPE"; then
+                echo "-- ext filesystem metadata --"
+                dumpe2fs -h "$IMG" 2>&1 | head -n 100 || true
+                echo "-- root directory entries --"
+                debugfs -R 'ls -p /' "$IMG" 2>&1 | head -n 160 || true
+                DEST="$WORK/opaque/$NAME"
+                mkdir -p "$DEST"
+                if debugfs -R "rdump / $DEST" "$IMG" > "$WORK/report/$NAME-debugfs-rdump.log" 2>&1; then
+                  echo "-- extracted read-only directory summary --"
+                  du -x -h -d 3 "$DEST" 2>&1 | sort -h | tail -n 100 || true
+                  echo "-- extracted file count --"
+                  find "$DEST" -type f | wc -l
+                fi
+              elif grep -qi 'squashfs' <<< "$FTYPE"; then
+                echo "-- squashfs metadata --"
+                unsquashfs -s "$IMG" 2>&1 || true
+                unsquashfs -ll "$IMG" 2>&1 | head -n 260 || true
+              fi
+              echo "-- update/service/firmware references --"
+              strings -a -n 8 "$IMG" 2>/dev/null | grep -Ei '(^|/)(system|vendor|app|priv-app|product|tvconfig|tvcertificate)|MstarUpgrade|MBOOT|upgrade|recovery|tuner|tvservice|panel|PQ|AQ|EDID|Netflix|YouTube|Facebook|PrimeVideo|Demo|Market' | head -n 240 || true
+            done
+          } | tee "$REPORT"
       - name: Inspect MStar boot and AVB security metadata
         shell: bash
         continue-on-error: true
