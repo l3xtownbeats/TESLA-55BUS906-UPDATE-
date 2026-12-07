@@ -5,7 +5,7 @@ on:
     branches:
       - lite-firmware-audit
     paths:
-      - '.github/workflows/validate-workflow-yaml.yml'
+      - '.github/workflows/*.yml'
       - '.github/workflows/firmware-audit.yml'
       - '.github/workflows/home-layout-pack.yml'
   workflow_dispatch:
