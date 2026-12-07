@@ -153,7 +153,15 @@ def main() -> int:
             raise RuntimeError(
                 f"APK size changed for {package}: actual={actual_size}, expected={record['size_bytes']}"
             )
-        targets.append((package, apk, apk.parent, actual_size, sha256(apk)))
+        actual_hash = sha256(apk)
+        expected_hash = record.get("sha256")
+        if expected_hash and actual_hash.lower() != str(expected_hash).lower():
+            raise RuntimeError(
+                f"APK SHA-256 changed for {package}: actual={actual_hash}, expected={expected_hash}"
+            )
+        if not expected_hash:
+            raise RuntimeError(f"Missing pinned SHA-256 in manifest for approved package: {package}")
+        targets.append((package, apk, apk.parent, actual_size, actual_hash))
 
     # A whole app directory is removed during staging. Prove that each target
     # directory contains APKs only for packages on the approved removal list;
