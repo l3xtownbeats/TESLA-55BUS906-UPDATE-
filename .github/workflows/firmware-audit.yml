@@ -539,6 +539,76 @@ jobs:
           echo
           echo "PASS: actual APK inventory contains $COUNT packages."
 
+      - name: Cross-check cleanup manifest against measured APK bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text(encoding="utf-8"))
+          inventory_path = Path("$RUNNER_TEMP/tesla-fw/report/APK_PACKAGE_INVENTORY.txt")
+          rows = {}
+          for line in inventory_path.read_text(encoding="utf-8").splitlines():
+              cols = line.split("\\t")
+              if len(cols) < 7 or not cols[0].isdigit():
+                  continue
+              size, package, label, version, digest, partition, relative = cols[:7]
+              rows.setdefault(package, []).append({
+                  "size_bytes": int(size),
+                  "path": f"{partition}/{relative}",
+                  "sha256": digest
+              })
+
+          groups = (
+              "remove_after_dependency_audit",
+              "remove_after_functional_tests",
+              "disable_only",
+              "disable_after_first_setup",
+          )
+          report = [
+              "# Measured APK cleanup cross-check",
+              "",
+              f"Inventory files: {sum(len(v) for v in rows.values())}",
+              f"Distinct Package IDs: {len(rows)}",
+              "",
+          ]
+          for group in groups:
+              expected = manifest["measured_apk_size_audit"][group]["packages"]
+              expected_total = manifest["measured_apk_size_audit"][group]["total_bytes"]
+              measured_total = 0
+              report += [f"## {group}", ""]
+              for package, recorded in expected.items():
+                  matches = rows.get(package, [])
+                  exact = [r for r in matches if r["path"] == recorded["path"]]
+                  if len(exact) != 1:
+                      raise SystemExit(
+                          f"Inventory mismatch for {package}: expected one {recorded['path']}, "
+                          f"found {len(exact)}"
+                      )
+                  actual = exact[0]
+                  if actual["size_bytes"] != recorded["size_bytes"]:
+                      raise SystemExit(
+                          f"Size mismatch for {package}: manifest={recorded['size_bytes']} "
+                          f"inventory={actual['size_bytes']}"
+                      )
+                  measured_total += actual["size_bytes"]
+                  report.append(
+                      f"- {package}: {actual['size_bytes']} bytes; {actual['path']}; "
+                      f"SHA-256 {actual['sha256']}"
+                  )
+              if measured_total != expected_total:
+                  raise SystemExit(
+                      f"{group} total mismatch: manifest={expected_total}, inventory={measured_total}"
+                  )
+              report += ["", f"PASS: {len(expected)} packages / {measured_total} bytes.", ""]
+
+          out = Path("$RUNNER_TEMP/tesla-fw/report/APK_TRIM_SIZE_CROSSCHECK.txt")
+          out.write_text("\\n".join(report) + "\\n", encoding="utf-8")
+          print(out.read_text(encoding="utf-8"))
+          PY
+
       - name: Audit board, panel and certificate references in vendor
         shell: bash
         continue-on-error: true
