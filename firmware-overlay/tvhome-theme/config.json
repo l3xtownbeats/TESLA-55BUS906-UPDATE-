@@ -1,8 +1,6 @@
 {
-  "dock_apps": [
-    "com.booster.ram.ramcleaner"
-  ],
+  "dock_apps": ["com.booster.ram.ramcleaner"],
   "dock_row": false,
-  "fill_dock": true,
-  "columns": 6
+  "columns": 6,
+  "always_show_names": true
 }

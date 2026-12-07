@@ -1,0 +1,64 @@
+name: TESLA S906 home layout package
+
+on:
+  push:
+    branches:
+      - lite-firmware-audit
+    paths:
+      - 'firmware-overlay/tvhome-theme/**'
+      - 'firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk'
+      - '.github/workflows/home-layout-pack.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate theme and APK payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          cfg = json.loads(Path("firmware-overlay/tvhome-theme/config.json").read_text(encoding="utf-8"))
+          assert cfg.get("dock_apps", [None])[0] == "com.booster.ram.ramcleaner"
+          assert cfg.get("dock_row") is False
+          assert cfg.get("columns") == 6
+          assert cfg.get("always_show_names") is True
+          assert "hidden_apps" not in cfg
+          apk = Path("firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk")
+          assert apk.is_file() and apk.stat().st_size == 45814
+          for name in ("APPLY_TESLA_HOME_THEME.ps1", "APPLY_TESLA_HOME_THEME.cmd", "README_RU.md"):
+              assert (Path("firmware-overlay/tvhome-theme") / name).is_file()
+          print("PASS: RAM Cleaner first, six-column plain grid, labels visible; apps are not hidden.")
+          print(f"PASS: RAM Cleaner APK present: {apk.stat().st_size} bytes.")
+          PY
+          unzip -t firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk
+
+      - name: Build provisioning ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/TESLA_S906_Home_First_Tile"
+          mkdir -p "$OUT/tvhome-theme" "$OUT/RAMCleaner"
+          cp firmware-overlay/tvhome-theme/config.json "$OUT/tvhome-theme/"
+          cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1 "$OUT/tvhome-theme/"
+          cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.cmd "$OUT/tvhome-theme/"
+          cp firmware-overlay/tvhome-theme/README_RU.md "$OUT/tvhome-theme/"
+          cp firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk "$OUT/RAMCleaner/"
+          cp firmware-overlay/RAM_CLEANER_PAYLOAD.md "$OUT/"
+          (cd "$RUNNER_TEMP" && zip -qr TESLA_S906_Home_First_Tile_Provisioning.zip TESLA_S906_Home_First_Tile)
+
+      - name: Upload provisioning ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-Home-First-Tile-Provisioning
+          path: \${{ runner.temp }}/TESLA_S906_Home_First_Tile_Provisioning.zip
+          retention-days: 14
