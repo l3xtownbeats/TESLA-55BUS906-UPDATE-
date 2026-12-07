@@ -1,4 +1,4 @@
-name: TESLA S906 CleanYourTV MINIMAL GLASS provisioning
+name: TESLA S906 CleanYourTV MINIMAL GLASS configuration-only package
 
 on:
   push:
@@ -36,71 +36,33 @@ jobs:
             firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md
           sparse-checkout-cone-mode: false
 
-      - name: Checkout official CleanYourTV upstream
-        uses: actions/checkout@v4
-        with:
-          repository: Gathin23/cleanyourtv
-          ref: main
-          path: upstream-cleanyourtv
-
-      - name: Set up Java and Android SDK
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-34'
-
-      - name: Install Android build tools
-        shell: bash
-        run: sdkmanager "build-tools;34.0.0"
-
-      - name: Build and verify official CleanYourTV release
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd upstream-cleanyourtv/launcher
-          chmod +x ./gradlew
-          ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
-          APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          SIZE="$(stat -c '%s' "$APK")"
-          test "$SIZE" -le 589824
-          AAPT="$ANDROID_HOME/build-tools/34.0.0/aapt"
-          BADGING="$("$AAPT" dump badging "$APK")"
-          grep -Fq "package: name='com.gathin.tvhome'" <<< "$BADGING"
-          MANIFEST="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
-          grep -q "android.intent.category.HOME" <<< "$MANIFEST"
-          grep -q "android.intent.category.LEANBACK_LAUNCHER" <<< "$MANIFEST"
-          mkdir -p "$GITHUB_WORKSPACE/dist/launcher"
-          cp "$APK" "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk"
-          (cd "$GITHUB_WORKSPACE/dist/launcher" && sha256sum CleanYourTV.apk > CleanYourTV.sha256)
-          (cd "$GITHUB_WORKSPACE/dist/launcher" && sha256sum -c CleanYourTV.sha256)
-          cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/LICENSE" "$GITHUB_WORKSPACE/dist/launcher/"
-          cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/launcher/FONT-LICENSE-OFL.txt" "$GITHUB_WORKSPACE/dist/launcher/"
-          echo "Official CleanYourTV release verified: $SIZE bytes"
-
-      - name: Validate MINIMAL GLASS and optional Cleaner shortcut
+      - name: Validate configuration-only policy
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json
+          import json, re
           from pathlib import Path
-          cfg = json.loads(Path("firmware-overlay/tvhome-theme/config.json").read_text(encoding="utf-8"))
+          cfg_path = Path("firmware-overlay/tvhome-theme/config.json")
+          script_path = Path("firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1")
+          cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+          script = script_path.read_text(encoding="utf-8")
           cleaner = "com.booster.ram.ramcleaner"
           assert cfg.get("dock_apps") == [] and cfg.get("library_apps") == []
-          theme_script = Path("firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1").read_text(encoding="utf-8")
-          assert 'pm list packages --user $user' in theme_script
-          assert 'installedPackages.ContainsKey($_)' in theme_script
-          assert 'installedPackages.ContainsKey($CleanerPackage)' in theme_script
-          assert '$theme[$key] = @()' in theme_script
-          assert 'RAM Cleaner is absent; no shortcut is added.' in theme_script
           for removed in ("com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom"):
-              assert removed not in theme_script and removed not in json.dumps(cfg)
+              assert removed not in script and removed not in json.dumps(cfg)
+          assert "pm list packages --user $user" in script
+          assert "pm list packages -d --user $user" in script
+          assert "installedPackages.ContainsKey($_)" in script
+          assert "installedPackages.ContainsKey($CleanerPackage)" in script
+          assert "resolve-activity --brief --user $user" in script
+          assert "set-home-activity" not in script
+          assert 'Invoke-Adb -AdbArgs @("install"' not in script
+          assert "CleanYourTV is not the current resolved HOME" in script
+          assert "Android TV Home is disabled. Its state will remain unchanged." in script
+          assert "The previous external config.json was backed up" in script
+          assert not Path("firmware-overlay/RAMCleaner/RAMCleaner.apk").exists()
+          assert not Path("firmware-overlay/tvhome-theme/CleanYourTV.apk").exists()
           assert cleaner not in json.dumps(cfg)
           assert cfg.get("dock_row") is False
           assert cfg.get("columns") == 6 and cfg.get("rows_below_dock") == 0
@@ -115,7 +77,6 @@ jobs:
           assert cfg.get("uniform_tiles") is False and cfg.get("module_cards") is False
           assert cfg.get("wallpaper") is False and cfg.get("show_stats") is False
           assert cfg.get("live_tv_package") == "com.smartdevice.livetv"
-          assert not Path("firmware-overlay/RAMCleaner/RAMCleaner.apk").exists()
           assert Path("firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md").is_file()
           assert Path("firmware-overlay/MEMC_DEFAULT_POLICY_RU.md").is_file()
           for f in ("APPLY_TESLA_HOME_THEME.ps1", "APPLY_TESLA_HOME_THEME.cmd", "README_RU.md"):
@@ -123,10 +84,9 @@ jobs:
           for f in ("HOME_SCREEN_DEFAULT_LAYOUT_RU.md", "FIRMWARE_AUDIT_RESULT_RU.md",
                     "APPLY_TESLA_S906_LITE_DEFAULTS.ps1", "NETFLIX_REMOVAL_PLAN_RU.md"):
               assert Path("firmware-overlay", f).is_file()
-          launcher = Path("dist/launcher/CleanYourTV.apk")
-          assert launcher.is_file() and launcher.stat().st_size <= 589824
-          print("PASS: upstream default app favourites are explicitly cleared; installed Leanback apps remain discoverable.")
-          print("PASS: deleted OEM apps are not repinned; RAM Cleaner APK not staged.")
+          print("PASS: empty app favourites override upstream pins; installed Leanback apps remain discoverable.")
+          print("PASS: no CleanYourTV APK install/update and no HOME/Android TV Home state mutation.")
+          print("PASS: removed apps are not pinned or reinstalled; RAM Cleaner remains optional.")
           PY
 
       - name: Validate PowerShell syntax
@@ -148,20 +108,16 @@ jobs:
           }
           Write-Host "PASS: PowerShell syntax."
 
-      - name: Build CleanYourTV MINIMAL GLASS ZIP
+      - name: Build configuration-only ZIP
         shell: bash
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/TESLA_S906_CleanYourTV_MINIMAL_GLASS"
-          mkdir -p "$OUT/tvhome-theme" "$OUT/CleanYourTV"
+          mkdir -p "$OUT/tvhome-theme"
           cp firmware-overlay/tvhome-theme/config.json "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1 "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.cmd "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/README_RU.md "$OUT/tvhome-theme/"
-          cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" "$OUT/CleanYourTV/"
-          cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256" "$OUT/CleanYourTV/"
-          cp "$GITHUB_WORKSPACE/dist/launcher/LICENSE" "$OUT/CleanYourTV/"
-          cp "$GITHUB_WORKSPACE/dist/launcher/FONT-LICENSE-OFL.txt" "$OUT/CleanYourTV/"
           cp firmware-overlay/RAM_CLEANER_OPTIONAL_APP_RU.md "$OUT/"
           cp firmware-overlay/MEMC_DEFAULT_POLICY_RU.md "$OUT/"
           cp firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md "$OUT/"
@@ -171,15 +127,15 @@ jobs:
           mkdir -p dist
           (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip" TESLA_S906_CleanYourTV_MINIMAL_GLASS)
           unzip -Z1 "$GITHUB_WORKSPACE/dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip" > "$RUNNER_TEMP/zip-list.txt"
-          if grep -qiE 'RAMCleaner\.apk|RAMCleaner/' "$RUNNER_TEMP/zip-list.txt"; then
-            echo "ERROR: RAM Cleaner APK must not be included in the provisioning ZIP." >&2
+          if grep -qiE '(^|/)(CleanYourTV|RAMCleaner)\.apk$|\.bin$' "$RUNNER_TEMP/zip-list.txt"; then
+            echo "ERROR: configuration ZIP must not contain launcher APKs, RAM Cleaner APK or firmware BIN." >&2
             exit 1
           fi
-          echo "PASS: provisioning ZIP contains no RAM Cleaner APK."
+          echo "PASS: configuration-only ZIP has no APK payload and no firmware BIN."
 
-      - name: Upload provisioning ZIP
+      - name: Upload configuration-only ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: TESLA-S906-CleanYourTV-MINIMAL-GLASS-Provisioning
+          name: TESLA-S906-CleanYourTV-MINIMAL-GLASS-Configuration-Only
           path: dist/TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip
           retention-days: 14
