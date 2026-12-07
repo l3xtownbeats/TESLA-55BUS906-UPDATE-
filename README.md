@@ -46,10 +46,10 @@ Upstream CleanYourTV: около 575 KB release, plain Java, no INTERNET permiss
 Повторный read-only аудит исходного BIN `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd` завершился успешно (Actions run `47889764926`, artifact `16095222396`). Получены реальные bytes, package IDs, пути и SHA-256 APK из system/vendor:
 
 - 114 APK файлов в инвентаре (111 system + 3 vendor overlays), суммарно **1,188,038,113 bytes / 1,133.00 MiB**.
-- 32 кандидата на физическое удаление после reverse-dependency audit: **568,922,303 bytes / 542.57 MiB**.
+- 33 кандидата на физическое удаление после reverse-dependency audit: **571,856,650 bytes / 545.36 MiB**.
 - 11 кандидатов, которые можно удалять только после функциональных испытаний: **65,753,152 bytes / 62.71 MiB**.
-- Верхняя сумма APK файлов в двух группах — **634,675,455 bytes / 605.27 MiB**. Это объём исходных APK, не обещание такого же уменьшения готового BIN/RAR.
-- Rounded directory-use snapshot for 42 candidate app folders totals approximately **674.66 MiB**, including nearby OAT/compiled files; this is rounded `du -h` evidence, not exact byte-for-byte reclaim.
+- Верхняя сумма APK файлов в двух группах — **637,609,802 bytes / 608.07 MiB**. Это объём исходных APK, не обещание такого же уменьшения готового BIN/RAR.
+- Rounded directory-use snapshot for 43 candidate app folders totals approximately **679.76 MiB**, including nearby OAT/compiled files; this is rounded `du -h` evidence, not exact byte-for-byte reclaim.
 - Отдельно обнаружены два варианта `com.mediatek.wwtv.setupwizard`; нельзя удалять один до проверки региональной и панельной конфигурации.
 
 Отчёт с полными package IDs, путями и размерами: `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`. Матрица удаления и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`; машиночитаемый manifest: `firmware-overlay/apk-cleanup-manifest.json`.
