@@ -22,7 +22,7 @@ jobs:
       - name: Install inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y 7zip binwalk file xxd cargo
+          sudo apt-get install -y 7zip 7zip-rar binwalk file xxd cargo unzip
 
       - name: Normalize aliases, validate multipart archive and extract
         shell: bash
@@ -67,12 +67,12 @@ jobs:
 
           echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
           echo "=== Multipart archive integrity test ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
-          7zz t "${BASE}.part001.rar" 2>&1 | tee "$WORK/report/7z-test.log"
+          7z t "${BASE}.part001.rar" 2>&1 | tee "$WORK/report/7z-test.log"
           cat "$WORK/report/7z-test.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
 
           echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
           echo "=== Extraction ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
-          7zz x "${BASE}.part001.rar" -o"$WORK/extracted" -y 2>&1 | tee "$WORK/report/7z-extract.log"
+          7z x "${BASE}.part001.rar" -o"$WORK/extracted" -y 2>&1 | tee "$WORK/report/7z-extract.log"
           cat "$WORK/report/7z-extract.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
 
           echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
