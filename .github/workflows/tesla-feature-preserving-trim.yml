@@ -32,6 +32,46 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y 7zip 7zip-rar cargo file xxd e2fsprogs unzip aapt
 
+      - name: Preflight trim policy and script
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile firmware-overlay/tools/stage_trimmed_system.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          expected = {
+              "com.facebook.katana",
+              "com.smartdevice.recommendation",
+              "com.smartdevice.acr.recommendation",
+              "fusion.android.tv.demo",
+          }
+          safe = {
+              line.strip()
+              for line in Path("firmware-overlay/trim-safe-package-ids.txt").read_text().splitlines()
+              if line.strip() and not line.lstrip().startswith("#")
+          }
+          assert safe == expected, f"Unexpected trim allow-list: {sorted(safe)}"
+          manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())
+          audit = manifest["measured_apk_size_audit"]
+          records = {}
+          for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
+              records.update(audit[group]["packages"])
+          expected_paths = {
+              "com.facebook.katana": "system/app/FacebookWatch/FacebookWatch.apk",
+              "com.smartdevice.recommendation": "system/app/DailyPlay/DailyPlay.apk",
+              "com.smartdevice.acr.recommendation": "system/app/AcrRecommendation/AcrRecommendation.apk",
+              "fusion.android.tv.demo": "system/product/priv-app/RetailDisplay/RetailDisplay.apk",
+          }
+          for package, path in expected_paths.items():
+              assert records[package]["path"] == path, (package, records[package]["path"])
+              assert int(records[package]["size_bytes"]) > 0, package
+          total = sum(int(records[p]["size_bytes"]) for p in expected)
+          assert total == 18438924, f"Unexpected APK byte total: {total}"
+          print(f"Preflight passed: exactly 4 approved packages, {total} APK bytes")
+          PY
+
       - name: Validate source archive and original MStar BIN
         shell: bash
         run: |
