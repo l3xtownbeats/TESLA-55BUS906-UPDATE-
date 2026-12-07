@@ -8,7 +8,7 @@ TESLA logo → штатная заставка Android TV → CleanYourTV (com.g
 
 - CleanYourTV/CleanYourTV.apk — release, собранный GitHub Actions из официального upstream Gathin23/cleanyourtv. Package com.gathin.tvhome, HOME Activity com.gathin.tvhome/.MainActivity.
 - CleanYourTV/LICENSE и FONT-LICENSE-OFL.txt.
-- tvhome-theme/config.json — профиль MINIMAL GLASS на шесть колонок.
+- tvhome-theme/config.json — профиль MINIMAL GLASS на шесть колонок; стандартный порядок ярлыков: Netflix, YouTube, Prime Video. RAM Cleaner добавляется первым только при обнаружении уже установленного пакета.
 - APPLY_TESLA_HOME_THEME.ps1 — резервная копия прежней темы, применение нового профиля и проверка ThemeProvider/HOME.
 
 RAM Cleaner APK в ZIP отсутствует. Скрипт не устанавливает, не обновляет, не включает и не восстанавливает RAM Cleaner; приложение устанавливает и удаляет только владелец.
@@ -28,7 +28,7 @@ RAM Cleaner APK в ZIP отсутствует. Скрипт не устанав�
 
 ## RAM Cleaner — самостоятельная установка владельцем
 
-Package ID: com.booster.ram.ramcleaner. В конфиге есть только preference первого ярлыка в dock_apps/library_apps, APK в ZIP отсутствует. Если пользователь установил приложение и Android видит его launcher activity, CleanYourTV помещает ярлык первым. Если пакет отсутствует или удалён, он пропускается без пустой плитки. Installer не выполняет adb install/pm enable и никогда не восстанавливает его автоматически.
+Package ID: com.booster.ram.ramcleaner. По умолчанию в dock_apps/library_apps идут Netflix, YouTube и Prime Video. Если RAM Cleaner уже установлен, скрипт добавляет его первым; если отсутствует — полностью исключает из конфигурации, без пустого ярлыка. APK в ZIP отсутствует. Installer не выполняет adb install/pm enable и никогда не восстанавливает его автоматически.
 
 ## Порядок применения
 
