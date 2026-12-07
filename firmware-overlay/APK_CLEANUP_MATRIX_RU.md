@@ -114,7 +114,7 @@
 | `3rd_rw.bin` | 157,286,400 bytes | Не классифицирован; исследовать read-only |
 | `tvservice.bin` | 146,800,640 bytes | Сохранить до проверки состава TV service/input/tuner |
 | `3rd_a.bin` | 125,829,120 bytes | Не классифицирован; исследовать read-only |
-| `cache.bin` | 73,804 bytes | Очень малый контейнерный блок; проверить роль в update, но он не является источником заметной экономии |
+| `cache.bin` | 73,804 bytes in MStar container; target partition 100 MiB | Script содержит `mmc erase.p cache`, но не `mmc write.p cache`; не считать 100 MiB целевым файлом UPDATE и не удалять chunk без повторной проверки offsets/script |
 | `swconfig.bin` | 104,857,600 bytes | Сохранить до проверки board/panel/PQ/AQ/EDID/config |
 | `upgrade.bin` | 209,715,200 bytes | Сохранить: раздел может участвовать в MStar UPDATE/recovery |
 | `linux_rootfs_a.bin` | 89,128,960 bytes | Не классифицирован; проверить init, drivers, scripts и dependencies |
@@ -130,6 +130,9 @@
 | `_mmc_boot.bin` | 212,992 bytes | Сохранить; boot chain |
 | `MBOOT.bin` / `MBOOTBAK.bin` | по 3,061,175 bytes | Сохранить; bootloader / recovery |
 | `vbmeta.bin` / `vbmeta_system.bin` | 8,192 / 4,096 bytes | Сохранить; AVB verification |
+
+
+Проверка `_script.bin` уточняет `cache`: MStar создаёт целевой eMMC-раздел размером `0x6400000` (100 MiB), загружает из BIN фрагмент `0x1204c` (73 804 bytes), затем выполняет `mmc erase.p cache` без последующего `mmc write.p cache`. Следовательно, 100 MiB — allocation на устройстве, а не размер данных в UPDATE; удаление этого небольшого фрагмента без перестройки всех последующих file offsets недопустимо.
 
 Перед любым уменьшением `3rd_a`, `3rd_rw`, `linux_rootfs_a`, `tvservice`, `swconfig`, `upgrade` и `cache` необходимо определить формат, извлечь список файлов/сервисов read-only, разобрать команды из MStar update script и проверить обращения из MBOOT/Android. Пока эти разделы не классифицированы, они не включаются в список удалений.
 
