@@ -36,6 +36,48 @@ jobs:
             firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md
           sparse-checkout-cone-mode: false
 
+      - name: Checkout official CleanYourTV upstream
+        uses: actions/checkout@v4
+        with:
+          repository: Gathin23/cleanyourtv
+          ref: main
+          path: upstream-cleanyourtv
+
+      - name: Set up Java and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-34
+            build-tools;34.0.0
+
+      - name: Build and verify official CleanYourTV release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd upstream-cleanyourtv/launcher
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SIZE="$(stat -c '%s' "$APK")"
+          test "$SIZE" -le 589824
+          AAPT="$ANDROID_HOME/build-tools/34.0.0/aapt"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -Fq "package: name='com.gathin.tvhome'" <<< "$BADGING"
+          MANIFEST="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
+          grep -q "android.intent.category.HOME" <<< "$MANIFEST"
+          grep -q "android.intent.category.LEANBACK_LAUNCHER" <<< "$MANIFEST"
+          mkdir -p "$GITHUB_WORKSPACE/dist/launcher"
+          cp "$APK" "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk"
+          sha256sum "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" | tee "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256"
+          echo "CleanYourTV official upstream release verified: $SIZE bytes"
+
       - name: Validate theme and APK payload
         shell: bash
         run: |
@@ -49,6 +91,13 @@ jobs:
           assert cfg.get("columns") == 6
           assert cfg.get("always_show_names") is True
           assert cfg.get("fill_dock") is True
+          assert cfg.get("reduced_motion") is True
+          assert cfg.get("animations") is True
+          assert cfg.get("advanced_effects") is False
+          assert cfg.get("ambient_glow") is False
+          assert cfg.get("wallpaper") is False
+          assert cfg.get("show_stats") is False
+          assert cfg.get("live_tv_package") == "com.smartdevice.livetv"
           assert "hidden_apps" not in cfg
           apk = Path("firmware-overlay/RAMCleaner/RAMCleaner.apk")
           assert apk.is_file() and apk.stat().st_size == 45814
@@ -58,8 +107,11 @@ jobs:
           assert Path("firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md").is_file()
           assert Path("firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1").is_file()
           assert Path("firmware-overlay/NETFLIX_REMOVAL_PLAN_RU.md").is_file()
-          print("PASS: RAM Cleaner first, six-column plain grid, labels visible; apps are not hidden.")
+          print("PASS: low-resource CleanYourTV theme values and first-tile layout.")
           print(f"PASS: RAM Cleaner APK present: {apk.stat().st_size} bytes.")
+          launcher = Path("dist/launcher/CleanYourTV.apk")
+          assert launcher.is_file() and launcher.stat().st_size <= 589824
+          print(f"PASS: official CleanYourTV release present: {launcher.stat().st_size} bytes.")
           PY
           unzip -t firmware-overlay/RAMCleaner/RAMCleaner.apk
 
@@ -87,12 +139,14 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/TESLA_S906_Home_First_Tile"
-          mkdir -p "$OUT/tvhome-theme" "$OUT/RAMCleaner"
+          mkdir -p "$OUT/tvhome-theme" "$OUT/RAMCleaner" "$OUT/CleanYourTV"
           cp firmware-overlay/tvhome-theme/config.json "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1 "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.cmd "$OUT/tvhome-theme/"
           cp firmware-overlay/tvhome-theme/README_RU.md "$OUT/tvhome-theme/"
           cp firmware-overlay/RAMCleaner/RAMCleaner.apk "$OUT/RAMCleaner/"
+          cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" "$OUT/CleanYourTV/"
+          cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256" "$OUT/CleanYourTV/"
           cp firmware-overlay/RAM_CLEANER_PAYLOAD.md "$OUT/"
           cp firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md "$OUT/"
           cp firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md "$OUT/"
