@@ -4,8 +4,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Package = "com.gathin.tvhome"
+$CleanerPackage = "com.booster.ram.ramcleaner"
 $Provider = "content://com.gathin.tvhome.theme"
 $ConfigPath = Join-Path $PSScriptRoot "config.json"
+$CleanerApk = Join-Path $PSScriptRoot "..\RAMCleaner\RAMCleaner.apk"
 $RemoteConfig = "/data/local/tmp/tesla-s906-home-config.json"
 $RemoteRevision = "/data/local/tmp/tesla-s906-home-theme-revision"
 
@@ -28,7 +30,7 @@ try {
     }
 
     $theme = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($theme.dock_apps.Count -lt 1 -or $theme.dock_apps[0] -ne "com.booster.ram.ramcleaner") {
+    if ($theme.dock_apps.Count -lt 1 -or $theme.dock_apps[0] -ne $CleanerPackage) {
         throw "RAM Cleaner is not first in dock_apps. No changes were made."
     }
     if ($theme.dock_row -ne $false -or [int]$theme.columns -ne 6 -or $theme.always_show_names -ne $true) {
@@ -51,6 +53,22 @@ try {
         $script:SelectedSerial = ($devices[0] -split '\s+')[0]
     }
 
+    # Do not overwrite an existing RAM Cleaner installation. Install the audited APK only if absent.
+    $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
+    if (-not (($cleanerPath -join [Environment]::NewLine) -match "package:")) {
+        if (-not (Test-Path -LiteralPath $CleanerApk)) {
+            throw "RAM Cleaner is absent on the TV and its APK is missing from this provisioning package."
+        }
+        Write-Host "RAM Cleaner is not installed; installing the validated APK as a normal user app."
+        Invoke-Adb -AdbArgs @("install", "-r", $CleanerApk) | Out-Host
+        $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
+        if (-not (($cleanerPath -join [Environment]::NewLine) -match "package:")) {
+            throw "RAM Cleaner installation did not appear in Package Manager."
+        }
+    } else {
+        Write-Host "RAM Cleaner is already installed; its APK and app data will not be overwritten."
+    }
+
     $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
     if (-not (($packagePath -join [Environment]::NewLine) -match "package:")) {
         throw "$Package is not installed. This script will not replace the launcher or install another APK."
@@ -58,7 +76,7 @@ try {
 
     $packageDump = (Invoke-Adb -AdbArgs @("shell", "dumpsys package $Package")) -join [Environment]::NewLine
     if ($packageDump -notmatch [regex]::Escape("com.gathin.tvhome.theme")) {
-        throw "The installed app does not expose the expected CleanYourTV ThemeProvider. No files were changed."
+        throw "The installed app does not expose the expected CleanYourTV ThemeProvider. No theme files were changed."
     }
     $version = [regex]::Match($packageDump, 'versionName=([^\s]+)')
     if ($version.Success -and $version.Groups[1].Value -ne "3.6") {
@@ -91,7 +109,7 @@ try {
 
     $readBack = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
     $verified = ($readBack -join [Environment]::NewLine) | ConvertFrom-Json
-    if ($verified.dock_apps[0] -ne "com.booster.ram.ramcleaner" -or $verified.columns -ne 6 -or $verified.dock_row -ne $false -or $verified.always_show_names -ne $true) {
+    if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.columns -ne 6 -or $verified.dock_row -ne $false -or $verified.always_show_names -ne $true) {
         throw "Theme write completed, but read-back validation failed."
     }
 

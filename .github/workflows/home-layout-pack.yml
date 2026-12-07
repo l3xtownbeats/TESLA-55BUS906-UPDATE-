@@ -7,6 +7,7 @@ on:
     paths:
       - 'firmware-overlay/tvhome-theme/**'
       - 'firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk'
+      - 'firmware-overlay/RAM_CLEANER_PAYLOAD.md'
       - '.github/workflows/home-layout-pack.yml'
   workflow_dispatch:
 
@@ -17,8 +18,15 @@ jobs:
   validate-and-package:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout only the provisioning files
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            firmware-overlay/tvhome-theme
+            firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk
+            firmware-overlay/RAM_CLEANER_PAYLOAD.md
+          sparse-checkout-cone-mode: false
 
       - name: Validate theme and APK payload
         shell: bash
