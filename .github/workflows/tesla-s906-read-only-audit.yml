@@ -66,8 +66,10 @@ jobs:
               if line.strip() and not line.lstrip().startswith("#")
           }
           approved = set(manifest.get("owner_approved_remove", []))
-          assert safe == expected, f"Unexpected allow-list: {sorted(safe)}"
-          assert approved == expected, f"Manifest approval mismatch: {sorted(approved)}"
+          review_scope = set(manifest.get("review_scope_packages", []))
+          assert safe == expected, f"Unexpected review scope: {sorted(safe)}"
+          assert approved == set(), f"Unexpected physical-removal approval: {sorted(approved)}"
+          assert review_scope == expected, f"Manifest review-scope mismatch: {sorted(review_scope)}"
           assert manifest.get("remove_after_dependency_audit") == []
           assert set(manifest.get("remove_after_functional_tests", [])) == expected
           assert expected.isdisjoint(set(manifest.get("review_hold_not_approved_for_removal", [])))
@@ -82,9 +84,10 @@ jobs:
               digest = row.get("sha256", "")
               assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower())
               total += int(row["size_bytes"])
-          assert total == manifest["owner_approved_remove_apk_bytes"]
-          print(f"PASS: 3 owner-approved app candidates; {total} source APK bytes.")
-          print("PASS: all other measured package candidates remain review-only.")
+          assert total == manifest["review_scope_apk_bytes"]
+          assert manifest["owner_approved_remove_apk_bytes"] == 0
+          print(f"PASS: 3 read-only review candidates; {total} source APK bytes.")
+          print("PASS: physical APK removal approval is empty; all candidates remain review-only.")
           PY
 
   read-only-apk-audit:
