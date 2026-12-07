@@ -47,7 +47,6 @@
   ],
   "disable_only": [
     "com.smartdevice.speedchannels",
-    "com.android.dynsystem",
     "com.google.android.tts",
     "com.google.android.marvin.talkback",
     "android.autoinstalls.config.SW",
@@ -96,7 +95,8 @@
     "com.smartdevice.leanbacklauncher.customizer",
     "com.mediatek.wwtv.setupwizard",
     "com.android.localtransport",
-    "com.android.sharedstoragebackup"
+    "com.android.sharedstoragebackup",
+    "com.android.dynsystem"
   ],
   "invariants": [
     "Do not bundle or install com.booster.ram.ramcleaner; owner installs/removes it manually.",
