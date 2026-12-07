@@ -155,6 +155,30 @@ def main() -> int:
             )
         targets.append((package, apk, apk.parent, actual_size, sha256(apk)))
 
+    # A whole app directory is removed during staging. Prove that each target
+    # directory contains APKs only for packages on the approved removal list;
+    # otherwise deleting the directory could silently remove a second app.
+    target_dirs = {directory.resolve() for _, _, directory, _, _ in targets}
+    ordered_dirs = sorted(target_dirs, key=lambda p: len(p.parts))
+    for index, directory in enumerate(ordered_dirs):
+        for other in ordered_dirs[index + 1:]:
+            if directory in other.parents:
+                raise RuntimeError(
+                    f"Overlapping removal directories; refusing recursive deletion: {directory} contains {other}"
+                )
+        if directory.is_symlink():
+            raise RuntimeError(f"Refusing symlink target directory: {directory}")
+        contained_apks = sorted(directory.rglob("*.apk"))
+        if not contained_apks:
+            raise RuntimeError(f"Target directory contains no APK files: {directory}")
+        for contained_apk in contained_apks:
+            contained_package = pkg_from_aapt(contained_apk)
+            if contained_package not in allowed:
+                raise RuntimeError(
+                    f"Refusing to delete shared app directory {directory}: "
+                    f"it also contains non-approved package {contained_package} ({contained_apk})"
+                )
+
     # Verify the full protected set before any change.
     existing = {}
     for apk in system_root.rglob("*.apk"):
