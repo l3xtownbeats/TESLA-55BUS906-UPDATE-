@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# Avoid multiple heavy unpack/build jobs racing on the same firmware archive.
+concurrency:
+  group: tesla-s906-feature-trim-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   stage:
     runs-on: ubuntu-24.04
