@@ -247,6 +247,11 @@ def main() -> int:
             stream.write(f"{package}\t{path}\t{size}\t{digest}\n")
 
     blocked = sorted({package for package, _ in ref_rows})
+    if blocked:
+        print("BLOCKING_DIRECT_REFERENCES_BEGIN", file=sys.stderr)
+        for package, referencing_file in sorted(set(ref_rows)):
+            print(f"BLOCKING_REFERENCE\\t{package}\\t{referencing_file}", file=sys.stderr)
+        print("BLOCKING_DIRECT_REFERENCES_END", file=sys.stderr)
     summary = {
         "mode": "APPLY_TO_OFFLINE_COPY" if args.apply else "AUDIT_ONLY",
         "source_bin_sha256_expected": EXPECTED_SOURCE_SHA256,
