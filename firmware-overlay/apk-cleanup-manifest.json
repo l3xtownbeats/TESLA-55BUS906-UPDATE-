@@ -2,7 +2,7 @@
   "schema_version": 1,
   "device": "TESLA 55S906BUS / 9K53G / 55G7A / Android 10 API 29",
   "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
-  "intent": "Owner-approved physical removal of the exact 35 listed APK directories in an offline staging copy only. Staging is unsigned and NOT FLASHABLE; unresolved references are recorded; no partition rebuild, signing, update, userdata or device write.",
+  "intent": "Owner-approved physical removal applies only to the explicitly retained removal candidates in offline staging after dependency and functional audits. The nine packages in app-disable-policy.json are retained in the image and disabled reversibly by stage-specific policy. No production image, signing, flashing, userdata or device write is performed by this manifest.",
   "remove_after_dependency_audit": [
     "com.facebook.katana",
     "com.amazon.amazonvideo.livingroom",
@@ -18,7 +18,6 @@
     "com.netflix.ninja",
     "com.mstar.netflixobserver",
     "com.mediatek.partner.netflix",
-    "com.google.android.katniss",
     "com.smartdevice.tvworkwithalexa",
     "com.security.SwaiotTV",
     "com.sky.market",
@@ -39,21 +38,20 @@
     "com.google.android.syncadapters.calendar"
   ],
   "remove_after_functional_tests": [
-    "com.google.android.tts",
-    "com.google.android.marvin.talkback",
     "com.google.android.tv.remote.service",
-    "com.android.localtransport",
-    "com.android.sharedstoragebackup",
     "com.android.providers.userdictionary",
     "com.android.companiondevicemanager",
     "com.smartdevice.dtv.icast",
     "com.mstar.android.tv.disclaimercustomization",
-    "com.smartdevice.myapp",
-    "android.autoinstalls.config.SW"
+    "com.smartdevice.myapp"
   ],
   "disable_only": [
     "com.smartdevice.speedchannels",
-    "com.android.dynsystem"
+    "com.android.dynsystem",
+    "com.google.android.tts",
+    "com.google.android.marvin.talkback",
+    "android.autoinstalls.config.SW",
+    "com.google.android.katniss"
   ],
   "disable_after_first_setup": [
     "com.google.android.onetimeinitializer",
@@ -96,7 +94,9 @@
     "com.google.android.tungsten.setupwraith",
     "com.google.android.leanbacklauncher.partnercustomizer",
     "com.smartdevice.leanbacklauncher.customizer",
-    "com.mediatek.wwtv.setupwizard"
+    "com.mediatek.wwtv.setupwizard",
+    "com.android.localtransport",
+    "com.android.sharedstoragebackup"
   ],
   "invariants": [
     "Do not bundle or install com.booster.ram.ramcleaner; owner installs/removes it manually.",
@@ -368,7 +368,6 @@
     "com.amazon.amazonvideo.livingroom",
     "com.qjy.browser",
     "com.smartdevice.epopplayer",
-    "com.google.android.katniss",
     "com.google.android.youtube.tv",
     "com.google.android.videos",
     "com.google.android.play.games",
@@ -399,6 +398,9 @@
     "com.smartdevice.dtv.icast",
     "com.mstar.android.tv.disclaimercustomization"
   ],
-  "owner_approved_remove_35_apk_bytes": 577516265,
-  "owner_approved_remove_35_inventory_sha256_source": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926"
+  "owner_approved_remove_35_apk_bytes": 531220889,
+  "owner_approved_remove_35_inventory_sha256_source": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926",
+  "disable_after_live_tv_test": [
+    "com.smartdevice.speedchannels"
+  ]
 }
