@@ -340,7 +340,7 @@ jobs:
 
           echo >> "$REPORT"
           echo "=== Nearby vendor configuration filenames ===" >> "$REPORT"
-          find "$MOUNT/vendor/tvconfig" -maxdepth 5 -type f \( -iname "*panel*" -o -iname "*board*" -o -iname "*pq*" -o -iname "*aq*" -o -iname "*tcon*" -o -iname "*edid*" \) -printf "%P %s bytes\n" 2>/dev/null | sort | head -n 240 | tee -a "$REPORT" || true
+          find "$MOUNT/tvconfig" -maxdepth 5 -type f \( -iname "*panel*" -o -iname "*board*" -o -iname "*pq*" -o -iname "*aq*" -o -iname "*tcon*" -o -iname "*edid*" \) -printf "%P %s bytes\n" 2>/dev/null | sort | head -n 240 | tee -a "$REPORT" || true
 
           sudo umount "$MOUNT" 2>/dev/null || true
           trap - EXIT
