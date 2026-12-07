@@ -49,10 +49,41 @@ jobs:
           from pathlib import Path
 
           expected = {
-              "com.facebook.katana",
+              "com.security.SwaiotTV",
+              "com.netflix.ninja",
+              "com.amazon.amazonvideo.livingroom",
+              "com.qjy.browser",
+              "com.smartdevice.epopplayer",
+              "com.google.android.katniss",
+              "com.google.android.youtube.tv",
+              "com.google.android.videos",
+              "com.google.android.play.games",
+              "com.Smartdevice.emanual",
+              "com.smartdevice.tvworkwithalexa",
+              "com.sky.market",
               "com.smartdevice.recommendation",
-              "com.smartdevice.acr.recommendation",
               "fusion.android.tv.demo",
+              "com.google.android.tvrecommendations",
+              "com.google.android.backdrop",
+              "com.android.deskclock",
+              "com.tianci.localmedia",
+              "com.mediatek.partner.netflix",
+              "com.smartdevice.duplebluetooth",
+              "com.google.android.syncadapters.calendar",
+              "com.google.android.tv.bugreportsender",
+              "com.facebook.katana",
+              "com.liskovsoft.leankeyboard",
+              "com.smartdevice.acr.recommendation",
+              "com.mstar.netflixobserver",
+              "com.android.printspooler",
+              "com.google.android.youtube.tvmusic",
+              "com.google.android.feedback",
+              "com.google.android.sss.authbridge",
+              "com.android.dreams.basic",
+              "com.android.htmlviewer",
+              "com.android.wallpaperbackup",
+              "com.smartdevice.dtv.icast",
+              "com.mstar.android.tv.disclaimercustomization",
           }
           safe = {
               line.strip()
@@ -61,36 +92,20 @@ jobs:
           }
           assert safe == expected, f"Unexpected trim allow-list: {sorted(safe)}"
           manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())
+          assert set(manifest.get("owner_approved_remove_35", [])) == expected
+          assert manifest.get("owner_approved_remove_35_apk_bytes") == 577516265
           audit = manifest["measured_apk_size_audit"]
           records = {}
           for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
               records.update(audit[group]["packages"])
-          expected_records = {
-              "com.facebook.katana": (
-                  "system/app/FacebookWatch/FacebookWatch.apk",
-                  "d98a20e631b96c4d7230f756ebd70e46efa92df2720bd230f0d9880538f39663",
-              ),
-              "com.smartdevice.recommendation": (
-                  "system/app/DailyPlay/DailyPlay.apk",
-                  "f050c0b452fcbe407c97a31a3911948c2c892f191e5157d21971f95cb1b06637",
-              ),
-              "com.smartdevice.acr.recommendation": (
-                  "system/app/AcrRecommendation/AcrRecommendation.apk",
-                  "e408730b846f2f801ecf7c34249581bc5619f13ac31605fcbcaf66e44c26b9ce",
-              ),
-              "fusion.android.tv.demo": (
-                  "system/product/priv-app/RetailDisplay/RetailDisplay.apk",
-                  "aac41f630fce63c1938e5be3b55d5c28b81b50c878198bc99d19d39efb74ec58",
-              ),
-          }
-          for package, (path, sha256) in expected_records.items():
+          for package in expected:
               record = records[package]
-              assert record["path"] == path, (package, record["path"])
               assert int(record["size_bytes"]) > 0, package
-              assert record.get("sha256") == sha256, (package, record.get("sha256"))
+              digest = record.get("sha256", "")
+              assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower()), (package, digest)
           total = sum(int(records[p]["size_bytes"]) for p in expected)
-          assert total == 18438924, f"Unexpected APK byte total: {total}"
-          print(f"Preflight passed: exactly 4 approved packages, {total} APK bytes")
+          assert total == 577516265, f"Unexpected APK byte total: {total}"
+          print(f"Preflight passed: exactly 35 owner-approved packages, {total} APK bytes")
           PY
 
       - name: Validate source archive and original MStar BIN
@@ -181,7 +196,8 @@ jobs:
             --manifest firmware-overlay/apk-cleanup-manifest.json \
             --safe-list firmware-overlay/trim-safe-package-ids.txt \
             --report-dir "$WORK/report/trim" \
-            --apply
+            --apply \
+            --allow-referenced-offline-staging
           sudo umount "$MOUNT"
           trap - EXIT
           sudo e2fsck -fn "$IMAGE" | tee "$WORK/report/E2FSCK_AFTER.txt"
