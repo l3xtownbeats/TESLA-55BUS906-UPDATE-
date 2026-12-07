@@ -325,7 +325,6 @@
     },
     "approval_note": "Historical measured APK candidates only. Inventory membership and measured size are not owner authorization to remove. The only owner-approved candidates are owner_approved_remove at the manifest root; all still require dependency and device functional tests."
   },
-  "owner_approved_remove_35_inventory_sha256_source": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926",
   "disable_after_live_tv_test": [
     "com.smartdevice.speedchannels"
   ],
@@ -382,5 +381,6 @@
     "com.amazon.amazonvideo.livingroom",
     "com.google.android.youtube.tv"
   ],
-  "review_scope_apk_bytes": 202642951
+  "review_scope_apk_bytes": 202642951,
+  "source_inventory_artifact": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926"
 }
