@@ -11,7 +11,6 @@ import argparse
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import struct
 import sys
@@ -51,44 +50,8 @@ PROTECTED_PACKAGES = {
 }
 # Owner-approved removal list for offline staging. These app-layer capabilities
 # will be intentionally removed; the resulting image remains unsigned and NOT FLASHABLE.
-USER_APPROVED_REMOVAL_PACKAGES = {
-    "com.security.SwaiotTV",
-    "com.netflix.ninja",
-    "com.amazon.amazonvideo.livingroom",
-    "com.qjy.browser",
-    "com.smartdevice.epopplayer",
-    "com.google.android.katniss",
-    "com.google.android.youtube.tv",
-    "com.google.android.videos",
-    "com.google.android.play.games",
-    "com.Smartdevice.emanual",
-    "com.smartdevice.tvworkwithalexa",
-    "com.sky.market",
-    "com.smartdevice.recommendation",
-    "fusion.android.tv.demo",
-    "com.google.android.tvrecommendations",
-    "com.google.android.backdrop",
-    "com.android.deskclock",
-    "com.tianci.localmedia",
-    "com.mediatek.partner.netflix",
-    "com.smartdevice.duplebluetooth",
-    "com.google.android.syncadapters.calendar",
-    "com.google.android.tv.bugreportsender",
-    "com.facebook.katana",
-    "com.liskovsoft.leankeyboard",
-    "com.smartdevice.acr.recommendation",
-    "com.mstar.netflixobserver",
-    "com.android.printspooler",
-    "com.google.android.youtube.tvmusic",
-    "com.google.android.feedback",
-    "com.google.android.sss.authbridge",
-    "com.android.dreams.basic",
-    "com.android.htmlviewer",
-    "com.android.wallpaperbackup",
-    "com.smartdevice.dtv.icast",
-    "com.mstar.android.tv.disclaimercustomization",
-}
-PROTECTED_PACKAGES -= USER_APPROVED_REMOVAL_PACKAGES
+# This utility is read-only. Package approvals do not authorize any filesystem mutation.
+
 TEXT_SUFFIXES = {
     ".xml", ".rc", ".conf", ".cfg", ".prop", ".json", ".ini",
     ".kl", ".txt", ".sh", ".mk", ".bp",
@@ -369,11 +332,6 @@ def main() -> int:
     parser.add_argument("--safe-list", required=True, type=Path,
                         help="Reviewed package IDs allowed for staging removal")
     parser.add_argument("--report-dir", required=True, type=Path)
-    parser.add_argument("--apply", action="store_true",
-                        help="Actually remove only safe-list packages from this offline copy")
-    parser.add_argument("--allow-referenced-offline-staging", action="store_true",
-                        help=("Allow owner-approved removals in the offline, non-flashable staging image "
-                              "despite static references; all references remain recorded for review."))
     args = parser.parse_args()
 
     mount = args.mount.resolve()
@@ -522,7 +480,7 @@ def main() -> int:
             print(f"BLOCKING_REFERENCE\\t{package}\\t{referencing_file}", file=sys.stderr)
         print("BLOCKING_DIRECT_REFERENCES_END", file=sys.stderr)
     summary = {
-        "mode": "APPLY_TO_OFFLINE_COPY" if args.apply else "AUDIT_ONLY",
+        "mode": "READ_ONLY_AUDIT_ONLY",
         "source_bin_sha256_expected": EXPECTED_SOURCE_SHA256,
         "safe_list_packages": sorted(allowed),
         "safe_list_apk_bytes": sum(x[3] for x in targets),
@@ -539,39 +497,13 @@ def main() -> int:
         ]
     }
 
-    if args.apply:
-        if blocked and not args.allow_referenced_offline_staging:
-            raise RuntimeError(
-                "Fail-closed: direct references found for these candidate packages; "
-                f"nothing was deleted: {blocked}"
-            )
-        if blocked:
-            summary["reference_override"] = (
-                "OWNER-APPROVED OFFLINE STAGING ONLY; unresolved static references remain in report; "
-                "this output MUST NOT be flashed or packaged as a firmware UPDATE."
-            )
-        for package, apk, directory, _, _ in targets:
-            shutil.rmtree(directory)
-            print(f"STAGED_REMOVAL {package}: {directory.relative_to(mount)}")
-
-        remaining = {}
-        for apk in system_root.rglob("*.apk"):
-            try:
-                remaining.setdefault(pkg_from_aapt(apk), []).append(apk)
-            except Exception:
-                continue
-        still_present = sorted(allowed & set(remaining))
-        missing_after = sorted(PROTECTED_PACKAGES - set(remaining))
-        if still_present or missing_after:
-            raise RuntimeError(
-                f"Post-trim verification failed: target_left={still_present}; protected_missing={missing_after}"
-            )
-        summary["removed_package_count"] = len(allowed)
-        summary["removed_directory_file_count"] = len(file_rows)
-        summary["removed_directory_file_bytes"] = sum(x[2] for x in file_rows)
-        summary["status"] = "STAGED_OFFLINE_COPY_ONLY"
-    else:
-        summary["status"] = "NO_FILES_CHANGED_AUDIT_ONLY"
+    # Read-only audit: static references are recorded, but no package is deleted.
+    # A clean scan is not proof of missing runtime dependencies and does not replace TV testing.
+    summary["mode"] = "READ_ONLY_AUDIT_ONLY"
+    summary["status"] = "BLOCKED_REFERENCES_FOUND" if blocked else "AUDIT_COMPLETE_NO_FILES_CHANGED"
+    summary["removed_package_count"] = 0
+    summary["filesystem_changes"] = False
+    summary["functional_tests_passed"] = False
 
     (report / "TRIM_SUMMARY.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
