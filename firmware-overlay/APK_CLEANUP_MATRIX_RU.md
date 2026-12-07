@@ -100,9 +100,18 @@
 
 ## Размеры и ожидаемая экономия
 
-- Предыдущий read-only inventory зафиксировал Package ID и APK paths, но не файл-размеры отдельных APK.
-- Новый CI inventory добавляет реальные bytes, SHA-256 и source path на каждый APK и directory-usage summary. Не публиковать оценку экономии до получения этого отчёта.
-- Сжатие удаления APK из ext4 внутри неизменного logical partition уменьшает занятые данные и потенциально размер сжатого архива, но само по себе **не уменьшает размер выделенного logical partition**. Чтобы реально уменьшить размер firmware payload, нужно безопасно пересобрать filesystem / super layout и MStar container.
+
+### Измеренные размеры APK — аудит 2026-12-07
+
+Полная таблица package IDs, paths и точных размеров из run `47889764926` вынесена в `firmware-overlay/APK_SIZE_TRIM_ESTIMATE_RU.md`.
+
+- Инвентарь: 114 APK файлов (111 system + 3 vendor overlays), суммарно 1,188,038,113 bytes (1,133.00 MiB).
+- `remove_after_dependency_audit`: 32 APK, 568,922,303 bytes (542.57 MiB).
+- `remove_after_functional_tests`: 11 APK, 65,753,152 bytes (62.71 MiB).
+- Верхняя сумма после обеих стадий: 634,675,455 bytes (605.27 MiB) исходного размера APK.
+- `disable_only` и `disable_after_first_setup` не уменьшают firmware image, пока APK остаются в system/product.
+
+Это потенциальная экономия сырого APK-пayload. Фактическое уменьшение MStar BIN/RAR будет измерено только после удаления из копии файловой системы, shrink/repack ext4 + super и повторной упаковки. Никакой package из таблиц пока физически не удалён.
 
 ## Другие крупные разделы MStar — аудит содержимого обязателен
 
