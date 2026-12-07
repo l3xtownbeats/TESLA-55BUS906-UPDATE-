@@ -257,17 +257,31 @@ def reference_details(path: Path, packages: list[str], mount: Path) -> list[str]
     try:
         if zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as archive:
-                dex_entries = [
-                    name for name in archive.namelist()
-                    if re.fullmatch(r"(?:.*/)?classes(?:[2-9][0-9]*)?\.dex", name)
-                ]
-                for entry in dex_entries:
+                for entry in archive.namelist():
                     try:
                         data = archive.read(entry)
-                        for owner, method, value in dex_package_string_methods(data, needles):
-                            rows.append(f"  DEX {entry}: {owner}->{method} const-string {value}")
+                        if re.fullmatch(r"(?:.*/)?classes(?:[2-9][0-9]*)?\\.dex", entry):
+                            for owner, method, value in dex_package_string_methods(data, needles):
+                                rows.append(f"  DEX {entry}: {owner}->{method} const-string {value}")
+                        else:
+                            # Inspect every non-DEX ZIP member too. Whole-file byte
+                            # hits alone did not reveal which compressed member matched.
+                            for needle in needles:
+                                start = 0
+                                while True:
+                                    offset = data.find(needle, start)
+                                    if offset < 0:
+                                        break
+                                    left = max(0, offset - 80)
+                                    right = min(len(data), offset + len(needle) + 80)
+                                    excerpt = re.sub(rb"[^ -~]", b".", data[left:right]).decode("ascii", errors="replace")
+                                    rows.append(
+                                        f"  ZIP_RAW {entry} offset=0x{offset:x} "
+                                        f"package={needle.decode('ascii')} context={excerpt}"
+                                    )
+                                    start = offset + len(needle)
                     except Exception as exc:
-                        rows.append(f"  DEX {entry}: analysis_error={exc}")
+                        rows.append(f"  ZIP_MEMBER {entry}: analysis_error={exc}")
         else:
             data = path.read_bytes()
             for package in packages:
