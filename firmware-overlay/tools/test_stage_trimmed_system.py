@@ -81,7 +81,7 @@ class ManifestPathResolutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             mount = Path(temp) / "mount"
             system = mount / "system"
-            first = mount / "system/app/PrimeVideo/PrimeVideo.apk"
+            first = system / "system/app/PrimeVideo/PrimeVideo.apk"
             second = system / "app/PrimeVideo/PrimeVideo.apk"
             first.parent.mkdir(parents=True)
             second.parent.mkdir(parents=True)
