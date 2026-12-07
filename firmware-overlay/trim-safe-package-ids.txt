@@ -1,36 +1,3 @@
-# Owner-approved offline-only removal list (35 APKs). Build records all direct references.
-# Output image is unsigned and must never be flashed.
-com.security.SwaiotTV
-com.netflix.ninja
-com.amazon.amazonvideo.livingroom
-com.qjy.browser
-com.smartdevice.epopplayer
-com.google.android.youtube.tv
-com.google.android.videos
-com.google.android.play.games
-com.Smartdevice.emanual
-com.smartdevice.tvworkwithalexa
-com.sky.market
-com.smartdevice.recommendation
-fusion.android.tv.demo
-com.google.android.tvrecommendations
-com.google.android.backdrop
-com.android.deskclock
-com.tianci.localmedia
-com.mediatek.partner.netflix
-com.smartdevice.duplebluetooth
-com.google.android.syncadapters.calendar
-com.google.android.tv.bugreportsender
-com.facebook.katana
-com.liskovsoft.leankeyboard
-com.smartdevice.acr.recommendation
-com.mstar.netflixobserver
-com.android.printspooler
-com.google.android.youtube.tvmusic
-com.google.android.feedback
-com.google.android.sss.authbridge
-com.android.dreams.basic
-com.android.htmlviewer
-com.android.wallpaperbackup
-com.smartdevice.dtv.icast
-com.mstar.android.tv.disclaimercustomization
+# Physical APK deletion is disabled by the approved 2026-12-08 policy.
+# Preserve every APK, OAT/VDEX file, overlay, permission XML and package directory.
+# The reversible 7-disable / 2-keep policy is in app-disable-policy.json.
