@@ -54,18 +54,18 @@ GitHub Actions в этой ветке собирает release APK непоср�
 
 ## Установка и применение
 
-1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 (Windows) / launcher/build-and-install.sh (Linux) из CleanYourTV. Он проверяет запуск, HOME resolver, известный stock launcher и rollback.
-2. Извлечь provisioning ZIP, содержащий CleanYourTV/CleanYourTV.apk, лицензии и tvhome-theme/; RAM Cleaner APK в нём отсутствует.
-3. Запустить APPLY_TESLA_HOME_THEME.ps1. Скрипт устанавливает только CleanYourTV (если отсутствует), не перезаписывает существующий APK, резервирует прежний theme JSON, применяет MINIMAL GLASS и проверяет read-back. RAM Cleaner не устанавливается и не обновляется.
-4. Скрипт назначает com.gathin.tvhome/.MainActivity как HOME и проверяет запуск. Сам он не отключает stock launcher; для полной guarded передачи использовать upstream installer.
+1. На целевом телевизоре CleanYourTV уже установлен и назначен HOME; Android TV Home уже отключён. Эти состояния сохраняются без изменений.
+2. Извлечь configuration-only ZIP. Он содержит только конфигурацию, скрипты и инструкции; CleanYourTV APK, RAM Cleaner APK и прошивочные BIN отсутствуют.
+3. Запустить APPLY_TESLA_HOME_THEME.ps1. Скрипт требует уже установленный CleanYourTV, резервирует прежний theme JSON и изменяет только профиль ThemeProvider. Он не устанавливает/обновляет APK, не меняет HOME, не включает и не отключает Android TV Home.
+4. Скрипт проверяет, что com.gathin.tvhome остаётся текущим HOME до и после записи. Если это не так, он останавливается; автоматической передачи HOME или восстановления Android TV Home нет.
 5. Проверить холодный запуск: TESLA → Android TV → CleanYourTV. Затем проверить D-pad, OK, HOME, INFO/Settings, Inputs, Live TV, HDMI/CEC, Wi-Fi, Bluetooth, USB, DTS, 4K60/HDR, Play Store и возврат из приложений.
 
 RAM Cleaner устанавливается и удаляется только самим владельцем через обычный Android package manager. Provisioner не содержит его APK и не устанавливает/не восстанавливает удалённое приложение.
 
 ## Ограничения / статус
 
-- Factory system/vendor образ содержит com.google.android.tvlauncher, но не содержит CleanYourTV или RAM Cleaner; их нужно установить отдельно в пользовательскую область.
-- Существующая CleanYourTV установка не перезаписывается автоматически: signer/data/preferences должны сохраняться.
+- Архивный аудит factory system/vendor не обнаружил CleanYourTV в этих разделах; однако на используемом владельцем телевизоре CleanYourTV уже установлен и является HOME. Provisioner исходит из фактической текущей установки и ничего не переустанавливает.
+- Существующая CleanYourTV установка, её APK/signature/data/preferences и назначение HOME остаются нетронутыми.
 - RAM Cleaner в provisioner отсутствует; обновление вручную установленной копии требует обычной проверки подписи Package Manager.
 - ThemeProvider read-back и workflow validation не заменяют реальный запуск и визуальную проверку на Tesla.
 - Provisioning ZIP не является flashable firmware BIN и не меняет system/vendor partitions.
