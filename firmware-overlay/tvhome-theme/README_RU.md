@@ -6,10 +6,10 @@ TESLA logo → штатная заставка Android TV → CleanYourTV (com.g
 
 ## Состав provisioning ZIP
 
-- CleanYourTV/CleanYourTV.apk — release, собранный GitHub Actions из официального upstream Gathin23/cleanyourtv. Package com.gathin.tvhome, HOME Activity com.gathin.tvhome/.MainActivity.
+- CleanYourTV APK в архив не включён: на целевом TESLA он уже установлен и используется как HOME. Пакет сохраняет существующую копию, её подпись, данные и настройки.
 - CleanYourTV/LICENSE и FONT-LICENSE-OFL.txt.
 - tvhome-theme/config.json — профиль MINIMAL GLASS на шесть колонок без заранее заданных приложений и ярлыков.
-- APPLY_TESLA_HOME_THEME.ps1 — резервная копия прежней темы, применение нового профиля и проверка ThemeProvider/HOME.
+- APPLY_TESLA_HOME_THEME.ps1 — резервная копия прежней темы, проверка текущего HOME и статуса Android TV Home, применение только внешнего профиля через ThemeProvider. Не устанавливает APK и не меняет HOME.
 
 RAM Cleaner APK в ZIP отсутствует. Скрипт не устанавливает, не обновляет, не включает и не восстанавливает RAM Cleaner; приложение устанавливает и удаляет только владелец.
 
@@ -32,10 +32,10 @@ Package ID: com.booster.ram.ramcleaner. Профиль не задаёт спи�
 
 ## Порядок применения
 
-1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 / .sh из CleanYourTV.
-2. Запустить APPLY_TESLA_HOME_THEME.ps1. Он устанавливает только CleanYourTV, если приложение отсутствует; прежний CleanYourTV APK не заменяет и резервирует предыдущий theme JSON.
-3. Скрипт применяет MINIMAL GLASS, сверяет прежние app lists с pm list packages активного пользователя, сохраняет порядок оставшихся пакетов и не возвращает удалённые приложения. Затем проверяет read-back ThemeProvider и назначение HOME. Сам скрипт не отключает Google TV Launcher; guarded handover выполняет upstream installer.
-4. Перезагрузить телевизор и проверить TESLA → Android TV → CleanYourTV, Wi-Fi status, фокус плиток, подписи кнопок, D-pad, OK, Inputs, Settings, Live TV, HDMI/CEC, DTS, 4K60/HDR и возврат из приложений.
+1. CleanYourTV уже должен быть установлен и выбран основным HOME; Android TV Home остаётся в текущем отключённом состоянии.
+2. Запустить APPLY_TESLA_HOME_THEME.ps1. Он проверяет наличие CleanYourTV, текущий HOME и отключённое состояние Android TV Home. Если CleanYourTV отсутствует или не является текущим HOME, скрипт остановится без установки APK и без изменения лаунчеров.
+3. Скрипт применяет только MINIMAL GLASS. Пустые `dock_apps`/`library_apps` убирают upstream избранные ярлыки; CleanYourTV автоматически обнаруживает установленные Leanback-приложения. Удалённые приложения не возвращаются. Скрипт читает HOME до и после записи, но не назначает его заново и не включает/отключает Android TV Home.
+4. После применения перезагрузить телевизор обычным способом и проверить TESLA → CleanYourTV, наличие оставшихся приложений, фокус D-pad, OK, Inputs, Settings, Live TV, HDMI/CEC, DTS, 4K60/HDR и возврат из приложений.
 
 ## Ограничения
 
