@@ -467,19 +467,24 @@ def main() -> int:
     needles = [p.encode("utf-8") for p in sorted(allowed)]
     ref_rows = []
     target_dirs = {directory.resolve() for _, _, directory, _, _ in targets}
-    for path in system_root.rglob("*"):
-        if not path.is_file() or path.is_symlink():
-            continue
-        if any(path.resolve() == d or d in path.resolve().parents for d in target_dirs):
-            continue
-        try:
-            if path.stat().st_size > 512 * 1024 * 1024:
+    scan_roots = [system_root]
+    vendor_root = mount / "vendor"
+    if vendor_root.is_dir():
+        scan_roots.append(vendor_root)
+    for scan_root in scan_roots:
+        for path in scan_root.rglob("*"):
+            if not path.is_file() or path.is_symlink():
                 continue
-            hits = scan_package_file(path, needles)
-        except (OSError, zipfile.BadZipFile):
-            continue
-        for hit in hits:
-            ref_rows.append((hit.decode("utf-8"), str(path.relative_to(mount))))
+            if any(path.resolve() == d or d in path.resolve().parents for d in target_dirs):
+                continue
+            try:
+                if path.stat().st_size > 512 * 1024 * 1024:
+                    continue
+                hits = scan_package_file(path, needles)
+            except (OSError, zipfile.BadZipFile):
+                continue
+            for hit in hits:
+                ref_rows.append((hit.decode("utf-8"), str(path.relative_to(mount))))
 
     with (report / "TRIM_REFERENCE_SCAN.tsv").open("w", encoding="utf-8") as stream:
         stream.write("candidate_package_id\treferencing_file\n")
