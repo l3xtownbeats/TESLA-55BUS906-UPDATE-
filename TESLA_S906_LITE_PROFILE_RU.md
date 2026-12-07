@@ -58,25 +58,31 @@
 
 Не использовать разделы и ключи другого телевизора. Сертификаты, HDCP/Widevine, panel calibration и NVRAM привязаны к конкретному экземпляру.
 
-## 4. Что является кандидатами на удаление из пользовательского интерфейса
+## 4. Приложения, которые удаляются или отключаются в Lite MAX
 
-Кандидат не означает автоматическое удаление: проверить package ownership, shared UID, providers, receivers, services, permissions и зависимости.
+По прямому требованию пользователя перечисленные ниже категории не оставляются в интерфейсе и не должны работать в фоне. Перед физическим удалением APK выполнить read-only проверку package ownership, shared UID, providers, receivers, services, permissions, launcher references и reverse dependencies. Если отдельный файл обслуживает критическую функцию, удалить только рекламный/пользовательский компонент, не системную зависимость.
 
-| Компонент / категория | Решение профиля |
+| Компонент / категория | Решение Lite MAX |
 |---|---|
-| RAM Cleaner (`com.booster.ram.ramcleaner`) | СОХРАНИТЬ по прямому требованию пользователя; включить как обычное непривилегированное приложение и оставить первым ярлыком лаунчера |
-| Рекламные/партнёрские витрины, demo, trial, промо-APK | Удалить после проверки, что не используется системным launcher или TV Settings |
-| Дублирующиеся галереи, музыка, локальный видеоплеер | Удалить только при наличии альтернативы и отсутствии OEM-зависимостей |
-| Live wallpapers, тяжёлые заставки, анимированные фоновые экраны | Удалить/отключить, оставить простой статичный фон |
-| Автозапускаемые рекомендации/контентные ленты | Отключить штатными настройками, если возможно |
-| YouTube TV | Не вшивать по умолчанию; при необходимости пользователь устанавливает отдельно. Не удалять Google-зависимости без проверки |
-| Netflix (`com.netflix.ninja`, `com.mstar.netflixobserver`, `com.mediatek.partner.netflix`) | Полностью исключить из Lite: удалить три APK/пакета и только подтверждённые Netflix-specific hooks после проверки manifests и reverse dependencies; Widevine и HDCP оставить |
-| LAMPA / ViMu / TorrServe | Не вшивать в системный образ. Устанавливать отдельно как пользовательские приложения |
-| App store / Google Play Store | Сделать отдельным вариантом: удаление уменьшает фон, но лишает штатного способа обновления/установки приложений |
-| `com.smartdevice.livetv`, `com.mediatek.tvinput`, `com.mediatek.tv.agent` | Сохранить: критический TV/input/OEM stack |
-| `com.smartdevice.factory` | Сохранить для диагностики и восстановления; не запускать без необходимости |
-| `com.mediatek.tvinputservice.arbitratorservice` | Сохранить: маршрутизация TV input |
-| `com.mstar.android.tv.disclaimercustomization` | Только после разбора manifest, receivers и зависимости от региональных/сертификационных экранов |
+| Рекламные/партнёрские витрины, demo, trial и промо-APK | УДАЛИТЬ; рекламные и промо-автозапуски отключить |
+| Дублирующиеся галереи, локальные плееры и музыкальные приложения | УДАЛИТЬ дубликаты; оставить не более одного подтверждённого штатного средства локального USB-воспроизведения, если оно реально нужно TV stack |
+| Live wallpapers, тяжёлые заставки и анимированные фоновые экраны | УДАЛИТЬ/ОТКЛЮЧИТЬ; оставить статичный фон |
+| Автозапускаемые рекомендации и контентные ленты | УДАЛИТЬ/ОТКЛЮЧИТЬ; убрать рекомендации и autoplay из HOME |
+| Автозапускаемые рекламные сервисы | ОТКЛЮЧИТЬ/УДАЛИТЬ после проверки; запретить самозапуск, рекламные receivers/jobs и рекламные уведомления |
+| Ненужные фоновые пользовательские приложения | УДАЛИТЬ, если они не нужны владельцу для использования ТВ и не являются OEM-зависимостью |
+| Speed Channels (`com.smartdevice.speedchannels`) | ОТКЛЮЧИТЬ; физическое удаление — только если reverse-dependency audit подтверждает отсутствие системной зависимости |
+| Dynamic System Updates (`com.android.dynsystem`) | ОТКЛЮЧИТЬ после проверки, что штатный OTA/MBOOT/UPDATE DATE путь не использует пакет; не удалять Android update/recovery механизмы |
+| Netflix (`com.netflix.ninja`, `com.mstar.netflixobserver`, `com.mediatek.partner.netflix`) | ИСКЛЮЧИТЬ из Lite: удалить три APK/пакета и только подтверждённые Netflix-specific hooks; Widevine и HDCP оставить |
+| YouTube TV (`com.google.android.youtube.tv`) | СОХРАНИТЬ как установленное потоковое приложение; не удалять Google-зависимости |
+| Prime Video (`com.amazon.amazonvideo.livingroom`) | СОХРАНИТЬ, если пакет присутствует и не создаёт проблем совместимости |
+| Google Play Store (`com.android.vending`) | СОХРАНИТЬ для установки и обновления пользовательских приложений |
+| LAMPA / ViMu / TorrServe | Не вшивать в system image; это отдельно устанавливаемые пользовательские приложения |
+| CleanYourTV (`com.gathin.tvhome`) | СОХРАНИТЬ текущую пользовательскую установку и назначить основным HOME: пользователь подтвердил, что лаунчер совместим и сейчас работает на телевизоре |
+| RAM Cleaner (`com.booster.ram.ramcleaner`) | СОХРАНИТЬ как обычное удаляемое приложение в `/data/app`, непривилегированное; первая плитка CleanYourTV |
+| `com.smartdevice.livetv`, `com.mediatek.tvinput`, `com.mediatek.tv.agent` | СОХРАНИТЬ: критический TV/input/OEM stack |
+| `com.mediatek.tvinputservice.arbitratorservice` | СОХРАНИТЬ: маршрутизация TV input |
+| `com.smartdevice.factory` | СОХРАНИТЬ для диагностики и восстановления; не запускать без необходимости |
+| `com.mstar.android.tv.disclaimercustomization` | СОХРАНИТЬ до отдельного подтверждения, что региональные/сертификационные экраны не зависят от него |
 
 
 ## 5.1. RAM Cleaner и главный экран — обязательное пользовательское требование
@@ -86,9 +92,9 @@
 
 Эталон: `TESLA-55BUS906/Screenshot_2026-11-28_222216.png`. Плитка «Очистка памяти» должна быть в строке 1 / колонке 1 (верхняя левая позиция), сетка — шесть колонок, подписи приложений видны под плитками.
 
-Дамп реального ТВ фиксирует активный Home component `com.gathin.tvhome/.MainActivity`. Однако аудит factory system/vendor image обнаружил Google TV Launcher `com.google.android.tvlauncher`, а `com.gathin.tvhome` и RAM Cleaner там отсутствуют. Следовательно, CleanYourTV из снимка установлен отдельно; его наличие после чистой перепрошивки не гарантируется. Не подменять его APK и не удалять Google TV Launcher без отдельного подтверждения совместимости.
+Дамп реального ТВ фиксирует активный Home component `com.gathin.tvhome/.MainActivity`. Пользователь подтвердил, что CleanYourTV совместим с Tesla S906 и сейчас работает на его телевизоре. Для режима UPDATE это подтверждённая пользовательская конфигурация: сохранить установленный APK, данные, настройки и назначение CleanYourTV основным HOME; не заменять его другим лаунчером и не сбрасывать его настройки. Заводской образ содержит Google TV Launcher `com.google.android.tvlauncher`, но не содержит CleanYourTV; это различие между factory system image и установленной пользовательской средой. Google TV Launcher оставить системным fallback до отдельной проверки безопасного отключения, но не назначать основным HOME поверх работающего CleanYourTV.
 
-Для CleanYourTV v3.6.0 найден поддерживаемый theme overlay: `/sdcard/Android/data/com.gathin.tvhome/files/config.json`, доступный через ThemeProvider `content://com.gathin.tvhome.theme/config.json`. Windows provisioner сохраняет старый внешний JSON, объединяет его с новой раскладкой, поднимает RAM Cleaner на первую позицию, проверяет запись чтением и назначает CleanYourTV default HOME через Android PackageManager. Он не заменяет APK лаунчера и не force-stop'ит его. Provisioner требует установленный CleanYourTV с совместимым ThemeProvider и ADB; на физическом ТВ ещё не запускался.
+Для CleanYourTV v3.6.0 найден поддерживаемый theme overlay: `/sdcard/Android/data/com.gathin.tvhome/files/config.json`, доступный через ThemeProvider `content://com.gathin.tvhome.theme/config.json`. Windows provisioner сохраняет резервную копию существующего внешнего JSON, объединяет его с новой раскладкой, поднимает RAM Cleaner на первую позицию и проверяет запись чтением. Поскольку пользователь подтвердил работающий CleanYourTV, при UPDATE основной приоритет — сохранить действующий HOME и пользовательскую конфигурацию; повторное назначение HOME выполнять только при необходимости. Provisioner не заменяет APK лаунчера и не force-stop'ит его. Любое изменение темы/раскладки выполнять с резервной копией и read-back проверкой.
 
 Важно: изменение theme signature может сбросить приватные настройки CleanYourTV (animations, advanced effects, wallpaper choice, dock opacity, clock format и другие). Старый внешний JSON резервируется; приватные SharedPreferences недоступны без root. Смена `dock_apps` также делает прежний ручной `order.txt` несовместимым. RAM Cleaner гарантированно получает первый приоритет; прежний ручной порядок остальных плиток не реконструируется.
 
