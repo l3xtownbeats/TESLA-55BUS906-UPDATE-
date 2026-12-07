@@ -563,6 +563,20 @@ jobs:
                   "sha256": digest
               })
 
+          inventory_file_count = sum(len(v) for v in rows.values())
+          inventory_byte_sum = sum(r["size_bytes"] for values in rows.values() for r in values)
+          size_audit = manifest["measured_apk_size_audit"]
+          if inventory_file_count != size_audit["total_apk_files_in_inventory"]:
+              raise SystemExit(
+                  f"APK file count mismatch: manifest={size_audit['total_apk_files_in_inventory']} "
+                  f"inventory={inventory_file_count}"
+              )
+          if inventory_byte_sum != size_audit["total_apk_bytes"]:
+              raise SystemExit(
+                  f"APK byte sum mismatch: manifest={size_audit['total_apk_bytes']} "
+                  f"inventory={inventory_byte_sum}"
+              )
+
           groups = (
               "remove_after_dependency_audit",
               "remove_after_functional_tests",
