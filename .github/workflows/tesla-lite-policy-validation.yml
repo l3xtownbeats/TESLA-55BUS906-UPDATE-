@@ -51,7 +51,8 @@ jobs:
           script=Path("firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1").read_text()
           for package in keep | disable:
               assert package in script, f"ADB script missing {package}"
-          assert "pm disable-user" in script and "pm enable" in script
+          assert 'Invoke-Adb @("shell","pm","disable-user"' in script
+          assert 'Invoke-Adb @("shell","pm","enable"' in script
           modes=Path("firmware-overlay/INSTALLATION_MODES_RU.md").read_text()
           for marker in ("userdata", "NO-GO", "обновление поверх старой", "чистая установка"):
               assert marker.lower() in modes.lower(), marker
