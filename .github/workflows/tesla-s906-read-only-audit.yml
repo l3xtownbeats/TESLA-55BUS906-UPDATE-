@@ -176,14 +176,19 @@ jobs:
           WORK="$RUNNER_TEMP/tesla-audit"
           SYSTEM="$WORK/logical/system.img"
           MOUNT="$WORK/mount"
-          sudo mount -t ext4 -o loop,ro,noload "$SYSTEM" "$MOUNT"
-          trap 'sudo umount "$MOUNT" 2>/dev/null || true' EXIT
+          VENDOR="$WORK/logical/vendor.img"
+          test -s "$VENDOR" || { echo "Missing logical vendor.img; refusing system-only dependency audit"; exit 5; }
+          sudo mkdir -p "$MOUNT/system" "$MOUNT/vendor"
+          sudo mount -t ext4 -o loop,ro,noload "$SYSTEM" "$MOUNT/system"
+          sudo mount -t ext4 -o loop,ro,noload "$VENDOR" "$MOUNT/vendor"
+          trap 'sudo umount "$MOUNT/vendor" 2>/dev/null || true; sudo umount "$MOUNT/system" 2>/dev/null || true' EXIT
           python3 firmware-overlay/tools/stage_trimmed_system.py \
             --mount "$MOUNT" \
             --manifest firmware-overlay/apk-cleanup-manifest.json \
             --safe-list firmware-overlay/trim-safe-package-ids.txt \
             --report-dir "$WORK/report/trim"
-          sudo umount "$MOUNT"
+          sudo umount "$MOUNT/vendor"
+          sudo umount "$MOUNT/system"
           trap - EXIT
           python3 - "$WORK/report/trim/TRIM_SUMMARY.json" <<'PY'
           import json
