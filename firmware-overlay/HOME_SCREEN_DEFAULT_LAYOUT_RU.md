@@ -30,10 +30,9 @@ GitHub Actions в этой ветке собирает release APK непоср�
 
 Эталон: TESLA-55BUS906/Screenshot_2026-11-28_222216.png.
 
-- RAM Cleaner MOD v2.0 — обычное приложение, не лаунчер; первая плитка верхнего левого угла (строка 1, колонка 1).
-- Подтверждённый package ID RAM Cleaner: com.booster.ram.ramcleaner.
-- APK источник: https://github.com/l3xtownbeats/RAM-Cleaner-7/blob/main/RAM%2BCleaner%2Bv2.0%2B%5BMOD%5D.apk
-- APK размер 45 814 байт; SHA-256 d128a09aad56b30e96dc86e508ea4e7212ba79320777149aa720b92ea4cbe275.
+- RAM Cleaner — необязательное обычное приложение; первая плитка верхнего левого угла только если владелец установил его самостоятельно.
+- Package ID: `com.booster.ram.ramcleaner`; в теме хранится только preference ярлыка.
+- APK, URL загрузки и APK payload не включаются в прошивку или provisioning ZIP. Установка/удаление выполняется только владельцем.
 - Сетка: шесть колонок, подписи видны под плитками, единая сетка без отдельной Dock-полосы.
 - Верхняя область CleanYourTV: приветствие/часы/дата, «Источники», Wi-Fi и «Настройки».
 - Live TV в Inputs: com.smartdevice.livetv; весь OEM TV/input/HDMI stack сохраняется.
