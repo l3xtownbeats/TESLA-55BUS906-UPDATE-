@@ -1,9 +1,13 @@
 {
   "dock_apps": [
-    "com.booster.ram.ramcleaner"
+    "com.netflix.ninja",
+    "com.google.android.youtube.tv",
+    "com.amazon.amazonvideo.livingroom"
   ],
   "library_apps": [
-    "com.booster.ram.ramcleaner"
+    "com.netflix.ninja",
+    "com.google.android.youtube.tv",
+    "com.amazon.amazonvideo.livingroom"
   ],
   "fill_dock": true,
   "columns": 6,
