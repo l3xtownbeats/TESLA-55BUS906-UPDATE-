@@ -41,7 +41,14 @@ jobs:
           mkdir -p "$WORK/extracted" "$WORK/unixtract" "$WORK/logical" "$WORK/mount" "$WORK/report"
           for n in $(seq -f "%03g" 1 37); do
             f="$BASE.part$n.rar"
-            [[ -s "$f" ]] || { [[ -s "part$n.rar" ]] && continue; echo "Missing $f"; exit 2; }
+            if [[ ! -s "$f" ]]; then
+              alias="part$n.rar"
+              [[ -s "$alias" ]] || { echo "Missing volume: expected $f or fallback $alias"; exit 2; }
+              # Some uploaded split-volume parts use the short partNNN.rar name.
+              # Link the verified existing volume under the exact RAR5 filename
+              # expected by the archive header. The source archive itself is untouched.
+              ln -s "$PWD/$alias" "$f"
+            fi
           done
           FIRST="$BASE.part001.rar"
           [[ -s "$FIRST" ]] || FIRST="part001.rar"
