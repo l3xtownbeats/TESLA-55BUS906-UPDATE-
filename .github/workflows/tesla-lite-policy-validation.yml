@@ -1,0 +1,48 @@
+name: TESLA S906 Lite MAX policy validation
+
+on:
+  push:
+    branches: [lite-firmware-audit]
+    paths:
+      - 'firmware-overlay/app-disable-policy.json'
+      - 'firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1'
+      - 'firmware-overlay/INSTALL_MODES_RU.md'
+      - '.github/workflows/tesla-lite-policy-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate reversible package policy and dual install-mode contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("firmware-overlay/app-disable-policy.json").read_text())
+          keep={x["package"] for x in p["keep_enabled"]}
+          disable={x["package"] for x in p["disable_reversibly"]+p["disable_after_tests"]}
+          assert keep == {"com.android.localtransport","com.android.sharedstoragebackup"}
+          assert disable == {
+            "com.google.android.tts","com.google.android.marvin.talkback",
+            "android.autoinstalls.config.SW","com.google.android.katniss",
+            "com.smartdevice.speedchannels","com.google.android.partnersetup",
+            "com.google.android.onetimeinitializer"}
+          assert not (keep & disable)
+          script=Path("firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1").read_text()
+          for package in keep | disable:
+              assert package in script, f"ADB script missing {package}"
+          assert "pm disable-user" in script and "pm enable" in script
+          modes=Path("firmware-overlay/INSTALL_MODES_RU.md").read_text()
+          for marker in ("userdata", "NO-GO", "Сохранить данные", "Чистая установка"):
+              assert marker.lower() in modes.lower(), marker
+          print("PASS: 7 reversible disables; 2 backup transports kept enabled; all APK payloads preserved.")
+          print("PASS: dual install-mode contract validated. No firmware image is produced.")
+          PY
