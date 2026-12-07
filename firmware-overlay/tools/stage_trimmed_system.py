@@ -48,9 +48,8 @@ PROTECTED_PACKAGES = {
     "com.smartdevice.leanbacklauncher.customizer",
     "com.mediatek.wwtv.setupwizard",
 }
-# Owner-approved removal list for offline staging. These app-layer capabilities
-# will be intentionally removed; the resulting image remains unsigned and NOT FLASHABLE.
-# This utility is read-only. Package approvals do not authorize any filesystem mutation.
+# Read-only review scope for package dependency inspection. Entries are NOT deletion approvals.
+# This utility never mutates the mounted filesystem or creates a modified system image.
 
 DEX_ENTRY_RE = re.compile(r"(?:.*/)?classes(?:[2-9]|[1-9][0-9]+)?\.dex")
 
@@ -336,7 +335,7 @@ def main() -> int:
                         help="Root of mounted system.img")
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--safe-list", required=True, type=Path,
-                        help="Reviewed package IDs allowed for staging removal")
+                        help="Package IDs selected for read-only dependency review; not a deletion allowlist")
     parser.add_argument("--report-dir", required=True, type=Path)
     args = parser.parse_args()
 
@@ -363,13 +362,13 @@ def main() -> int:
         if line.strip() and not line.lstrip().startswith("#")
     }
     if not allowed:
-        raise RuntimeError("Safe removal list is empty")
+        raise RuntimeError("Review-scope list is empty")
     unknown = sorted(allowed - set(candidates))
     protected = sorted(allowed & PROTECTED_PACKAGES)
     if unknown:
-        raise RuntimeError(f"Safe list contains packages not in measured audit: {unknown}")
+        raise RuntimeError(f"Review scope contains packages not in measured audit: {unknown}")
     if protected:
-        raise RuntimeError(f"Safe list attempts to remove protected feature packages: {protected}")
+        raise RuntimeError(f"Review scope unexpectedly includes protected feature packages: {protected}")
 
     targets = []
     for package in sorted(allowed):
@@ -488,8 +487,8 @@ def main() -> int:
     summary = {
         "mode": "READ_ONLY_AUDIT_ONLY",
         "source_bin_sha256_expected": EXPECTED_SOURCE_SHA256,
-        "safe_list_packages": sorted(allowed),
-        "safe_list_apk_bytes": sum(x[3] for x in targets),
+        "review_scope_packages": sorted(allowed),
+        "review_scope_apk_bytes": sum(x[3] for x in targets),
         "candidate_directories": directory_rows,
         "direct_package_references": len(set(ref_rows)),
         "reference_blocked_packages": blocked,
