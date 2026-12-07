@@ -32,6 +32,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          sparse-checkout: |
+            firmware-overlay/install-mode-policy.json
+            firmware-overlay/INSTALLATION_MODES_RU.md
+            firmware-overlay/tools/validate_install_modes.py
+            firmware-overlay/tools/stage_trimmed_system.py
+            firmware-overlay/apk-cleanup-manifest.json
+            firmware-overlay/trim-safe-package-ids.txt
+          sparse-checkout-cone-mode: false
 
       - name: Validate dual install-mode contract
         shell: bash
@@ -85,6 +93,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          sparse-checkout: |
+            MstarUpgrade_no_tvcertificatetvconfig_20220601.part*
+            part*.rar
+            firmware-overlay/install-mode-policy.json
+            firmware-overlay/INSTALLATION_MODES_RU.md
+            firmware-overlay/tools/validate_install_modes.py
+            firmware-overlay/tools/stage_trimmed_system.py
+            firmware-overlay/apk-cleanup-manifest.json
+            firmware-overlay/trim-safe-package-ids.txt
+            firmware-overlay/APK_CLEANUP_MATRIX_RU.md
+            firmware-overlay/TRIM_STAGING_README_RU.md
+            firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md
+          sparse-checkout-cone-mode: false
 
       - name: Install inspection tools
         shell: bash
