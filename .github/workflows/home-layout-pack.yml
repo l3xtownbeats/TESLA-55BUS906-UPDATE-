@@ -92,10 +92,15 @@ jobs:
           from pathlib import Path
           cfg = json.loads(Path("firmware-overlay/tvhome-theme/config.json").read_text(encoding="utf-8"))
           cleaner = "com.booster.ram.ramcleaner"
-          streaming = ["com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom"]
-          assert cfg.get("dock_apps") == streaming
-          assert cfg.get("library_apps") == streaming
-          assert cleaner not in cfg.get("dock_apps", []) and cleaner not in cfg.get("library_apps", [])
+          assert "dock_apps" not in cfg and "library_apps" not in cfg
+          theme_script = Path("firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1").read_text(encoding="utf-8")
+          assert 'pm list packages --user $user' in theme_script
+          assert 'installedPackages.ContainsKey($_)' in theme_script
+          assert 'installedPackages.ContainsKey($CleanerPackage)' in theme_script
+          assert 'RAM Cleaner is absent; no shortcut is added.' in theme_script
+          for removed in ("com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom"):
+              assert removed not in theme_script and removed not in json.dumps(cfg)
+          assert cleaner not in json.dumps(cfg)
           assert cfg.get("dock_row") is False
           assert cfg.get("columns") == 6 and cfg.get("rows_below_dock") == 0
           assert cfg.get("always_show_names") is True
@@ -119,8 +124,8 @@ jobs:
               assert Path("firmware-overlay", f).is_file()
           launcher = Path("dist/launcher/CleanYourTV.apk")
           assert launcher.is_file() and launcher.stat().st_size <= 589824
-          print("PASS: MINIMAL GLASS profile and optional Cleaner package preference.")
-          print("PASS: RAM Cleaner APK not staged.")
+          print("PASS: MINIMAL GLASS has no default app pins and preserves the installed user app set.")
+          print("PASS: deleted OEM apps are not repinned; RAM Cleaner APK not staged.")
           PY
 
       - name: Validate PowerShell syntax
