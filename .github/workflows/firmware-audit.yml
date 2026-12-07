@@ -7,6 +7,7 @@ on:
     paths:
       - 'MstarUpgrade_no_tvcertificatetvconfig_20220601.part*.rar'
       - 'part*.rar'
+      - 'AUDIT_TRIGGER.txt'
   workflow_dispatch:
 
 permissions:
@@ -237,6 +238,8 @@ jobs:
           : > "$WORK/report/NETFLIX_COMPONENTS_AUDIT.txt"
           : > "$WORK/report/NETFLIX_REFERENCES.txt"
           echo "Static package manifest and reference audit; no binaries are modified." > "$WORK/report/NETFLIX_COMPONENTS_AUDIT.txt"
+          : > "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
+          echo "Read-only audit of remote key mapping, INFO dispatch, and full TV Settings components." > "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
           for IMG in "$OUT"/*.img; do
             [[ -f "$IMG" ]] || continue
             BASE="$(basename "$IMG" .img)"
@@ -263,11 +266,57 @@ jobs:
                   grep -E '^(ro\.build\.fingerprint|ro\.build\.version\.release|ro\.build\.version\.sdk|ro\.product\.model|ro\.product\.device|ro\.product\.name|ro\.board\.platform|ro\.hardware|ro\.boot\.hardware)=' "$PROP" || true
                 } >> "$REPORT"
               done < <(find "$MNT" -type f \( -name build.prop -o -name prop.default \) -print0)
+
+              # Preserve the actual vendor key-layout mappings for post-run inspection.
+              {
+                echo
+                echo "=== Remote key-layout files in $BASE ==="
+                while IFS= read -r -d '' KL; do
+                  REL_KL="$(realpath --relative-to="$MNT" "$KL")"
+                  echo "-- $REL_KL --"
+                  grep -nE 'KEYCODE_INFO|KEYCODE_MENU|KEYCODE_SETTINGS|KEYCODE_GUIDE|KEYCODE_TV|KEYCODE_PROG' "$KL" || true
+                  DEST="$WORK/report/payloads/keylayout/$BASE/$REL_KL"
+                  mkdir -p "$(dirname "$DEST")"
+                  cp "$KL" "$DEST"
+                done < <(find "$MNT" -type f -iname '*.kl' -print0)
+              } >> "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
+
+              # Record relevant OEM configuration references without modifying any files.
+              {
+                echo
+                echo "=== INFO / TV Settings text references in $BASE ==="
+                find "$MNT" -type f \( -iname '*.xml' -o -iname '*.rc' -o -iname '*.conf' -o -iname '*.cfg' -o -iname '*.prop' -o -iname '*.json' -o -iname '*.ini' -o -iname '*.kl' \) -size -2M -print0 2>/dev/null \\
+                  | xargs -0 -r grep -I -n -E 'KEYCODE_INFO|KEYCODE_SETTINGS|TvSettingsPlus|com\.android\.tv\.settings|com\.mediatek\.hotkey\.dispatcher|ACTION_SETTINGS' 2>/dev/null \\
+                  | head -n 500 || true
+              } >> "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
+
               while IFS= read -r -d '' APK; do
                 PKG="$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
                 [[ -n "$PKG" ]] || continue
                 printf '%s\t%s\t%s\n' "$PKG" "$BASE" "${APK#"$MNT"/}" >> "$WORK/report/APK_PACKAGE_INVENTORY.txt"
                 case "$PKG" in
+                  com.android.tv.settings|com.mediatek.hotkey.dispatcher)
+                    DEST="$WORK/report/payloads/$PKG-$BASE.apk"
+                    cp "$APK" "$DEST"
+                    MANIFEST="$WORK/report/payloads/$PKG-$BASE-manifest.txt"
+                    aapt dump xmltree "$APK" AndroidManifest.xml > "$MANIFEST" 2>&1 || true
+                    {
+                      echo
+                      echo "=== REMOTE / SETTINGS PACKAGE: $PKG ==="
+                      echo "Partition: $BASE"
+                      echo "Path: $(realpath --relative-to="$MNT" "$APK")"
+                      stat -c '%s bytes' "$APK"
+                      sha256sum "$APK"
+                      echo "-- Package metadata --"
+                      aapt dump badging "$APK" 2>&1 || true
+                      echo "-- Declared permissions --"
+                      aapt dump permissions "$APK" 2>&1 || true
+                      echo "-- Manifest activities, services, receivers and intents --"
+                      grep -E 'E: (activity|activity-alias|service|receiver|intent-filter|action|category)|A: android:name' "$MANIFEST" | head -n 500 || true
+                      echo "-- Relevant embedded strings --"
+                      strings -a "$APK" | grep -Ei 'KEYCODE_INFO|ACTION_SETTINGS|TvSettingsPlus|com\.android\.tv\.settings|com\.mediatek\.hotkey\.dispatcher|info.?key|open.?settings|start.?settings' | head -n 300 || true
+                    } >> "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
+                    ;;
                   com.netflix.ninja|com.mstar.netflixobserver|com.mediatek.partner.netflix|com.mediatek.hotkey.dispatcher)
                     {
                       echo
@@ -338,6 +387,11 @@ jobs:
           if ! grep -q 'com.gathin.tvhome' "$WORK/report/APK_PACKAGE_INVENTORY.txt"; then
             echo "NOTICE: com.gathin.tvhome APK was not located in the extracted logical partitions." | tee -a "$REPORT"
           fi
+          {
+            echo
+            echo "=== Relevant package inventory entries ==="
+            grep -E 'com\.android\.tv\.settings|com\.medIATEK\.hotkey\.dispatcher|com\.mediatek\.hotkey\.dispatcher' "$WORK/report/APK_PACKAGE_INVENTORY.txt" || true
+          } >> "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
 
       - name: Audit board, panel and certificate references in vendor
         shell: bash
