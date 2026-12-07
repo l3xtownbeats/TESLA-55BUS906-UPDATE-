@@ -76,6 +76,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dist/launcher"
           cp "$APK" "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk"
           sha256sum "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" | tee "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256"
+          cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/LICENSE" "$GITHUB_WORKSPACE/dist/launcher/"
+          cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/launcher/FONT-LICENSE-OFL.txt" "$GITHUB_WORKSPACE/dist/launcher/"
           echo "CleanYourTV official upstream release verified: $SIZE bytes"
 
       - name: Validate theme and APK payload
@@ -147,6 +149,8 @@ jobs:
           cp firmware-overlay/RAMCleaner/RAMCleaner.apk "$OUT/RAMCleaner/"
           cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" "$OUT/CleanYourTV/"
           cp "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256" "$OUT/CleanYourTV/"
+          cp "$GITHUB_WORKSPACE/dist/launcher/LICENSE" "$OUT/CleanYourTV/"
+          cp "$GITHUB_WORKSPACE/dist/launcher/FONT-LICENSE-OFL.txt" "$OUT/CleanYourTV/"
           cp firmware-overlay/RAM_CLEANER_PAYLOAD.md "$OUT/"
           cp firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md "$OUT/"
           cp firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md "$OUT/"
