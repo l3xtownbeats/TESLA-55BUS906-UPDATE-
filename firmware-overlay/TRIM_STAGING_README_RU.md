@@ -2,20 +2,20 @@
 
 **НЕ ПРОШИВАТЬ. Этот этап не удаляет APK и не производит system.img.**
 
-## Текущее разрешение владельца
+## Текущая область read-only проверки
 
-Только три приложения разрешено рассматривать как возможные кандидаты для последующего удаления:
+Только три Package ID включены в текущую узкую область статического аудита, поскольку владелец сообщил, что эти приложения уже удалены с работающего телевизора:
 
 - Netflix — `com.netflix.ninja`
 - Prime Video — `com.amazon.amazonvideo.livingroom`
 - YouTube TV — `com.google.android.youtube.tv`
 
-Это разрешение на аудит, а не безусловное удаление. Все остальные 41 измеренные записи и любые support/observer/launch packages не утверждены к физическому удалению.
+Это НЕ разрешение на удаление APK из заводского образа. Физическое удаление всех APK приостановлено; в manifest `owner_approved_remove` пуст, `remove_after_dependency_audit` и `remove_after_functional_tests` пусты. Все три пакета явно находятся в `review_hold_not_approved_for_removal`. Остальные измеренные записи и все support/observer/launch packages также остаются review-only.
 
 ## Что делает workflow
 
 - Проверяет SHA-256 исходного MStar BIN и распаковывает logical system для чтения.
-- Проверяет APK identity, путь, размер и SHA-256 только для трёх разрешённых кандидатов.
+- Проверяет APK identity, путь, размер и SHA-256 только для трёх review-scope пакетов.
 - Проверяет protected package inventory.
 - Сканирует файлы оставшейся системы на прямые Package ID references и сохраняет контекст найденных ссылок.
 - Монтирует system.img только read-only с `ro,noload`.
