@@ -77,7 +77,8 @@ jobs:
           grep -q "android.intent.category.LEANBACK_LAUNCHER" <<< "$MANIFEST"
           mkdir -p "$GITHUB_WORKSPACE/dist/launcher"
           cp "$APK" "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk"
-          sha256sum "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.apk" | tee "$GITHUB_WORKSPACE/dist/launcher/CleanYourTV.sha256"
+          (cd "$GITHUB_WORKSPACE/dist/launcher" && sha256sum CleanYourTV.apk > CleanYourTV.sha256)
+          (cd "$GITHUB_WORKSPACE/dist/launcher" && sha256sum -c CleanYourTV.sha256)
           cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/LICENSE" "$GITHUB_WORKSPACE/dist/launcher/"
           cp "$GITHUB_WORKSPACE/upstream-cleanyourtv/launcher/FONT-LICENSE-OFL.txt" "$GITHUB_WORKSPACE/dist/launcher/"
           echo "Official CleanYourTV release verified: $SIZE bytes"
