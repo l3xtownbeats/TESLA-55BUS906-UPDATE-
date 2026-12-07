@@ -582,7 +582,7 @@ jobs:
               low = line.lower()
               if line.lstrip().startswith("#"):
                   continue
-              if "cleanerpackage" in low and re.search(r"\\b(install|enable|restore|uninstall)\\b", low):
+              if "cleanerpackage" in low and re.search(r"\b(install|enable|restore|uninstall)\b", low):
                   raise AssertionError(f"Installer command touches optional Cleaner: {line}")
 
           print("PASS: RAM Cleaner APK/payload absent.")
