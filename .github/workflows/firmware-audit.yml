@@ -22,7 +22,7 @@ jobs:
       - name: Install inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y 7zip 7zip-rar binwalk file xxd cargo unzip
+          sudo apt-get install -y 7zip 7zip-rar binwalk file xxd cargo unzip clang make aapt e2fsprogs erofs-utils
 
       - name: Normalize aliases, validate multipart archive and extract
         shell: bash
@@ -120,6 +120,117 @@ jobs:
             echo "=== Extractor output files ==="
             find "$WORK/unixtract" -type f -printf '%p %s bytes\n' | sort
           } >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+
+      - name: Inspect Android super image and locate TV launcher
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          WORK="$RUNNER_TEMP/tesla-fw"
+          SUPER="$WORK/unixtract/super.bin"
+          OUT="$WORK/logical"
+          REPORT="$WORK/report/SUPER_PARTITION_AUDIT.txt"
+          mkdir -p "$OUT" "$WORK/mount" "$WORK/report/payloads"
+          {
+            echo "=== Android dynamic partition inspection ==="
+            echo "Input: $SUPER"
+            if [[ -s "$SUPER" ]]; then stat -c '%s bytes' "$SUPER"; sha256sum "$SUPER"; file "$SUPER"; else echo "ERROR: super.bin not found"; fi
+          } | tee "$REPORT"
+
+          if [[ ! -s "$SUPER" ]]; then exit 0; fi
+
+          LPT="$RUNNER_TEMP/android-lptools"
+          if ! git clone --depth 1 --branch android-14 https://github.com/itsNileshHere/android-lptools.git "$LPT" 2>&1 | tee "$WORK/report/lptools-clone.log"; then
+            echo "ERROR: Could not obtain Android logical-partition tools." | tee -a "$REPORT"
+            exit 0
+          fi
+
+          if ! (cd "$LPT" && bash ./make.sh) 2>&1 | tee "$WORK/report/lptools-build.log"; then
+            echo "ERROR: lpdump/lpunpack build failed; see lptools-build.log." | tee -a "$REPORT"
+            exit 0
+          fi
+
+          echo >> "$REPORT"
+          echo "=== Logical partition metadata (lpdump) ===" >> "$REPORT"
+          if ! "$LPT/bin/lpdump" "$SUPER" > "$WORK/report/lpdump.txt" 2>&1; then
+            cat "$WORK/report/lpdump.txt" | tee -a "$REPORT"
+            echo "ERROR: super.bin was not accepted by lpdump." | tee -a "$REPORT"
+            exit 0
+          fi
+          cat "$WORK/report/lpdump.txt" | tee -a "$REPORT"
+
+          echo >> "$REPORT"
+          echo "=== Extracting logical partition images ===" >> "$REPORT"
+          if ! "$LPT/bin/lpunpack" "$SUPER" "$OUT" 2>&1 | tee "$WORK/report/lpunpack.log"; then
+            cat "$WORK/report/lpunpack.log" | tee -a "$REPORT"
+            echo "ERROR: lpunpack failed." | tee -a "$REPORT"
+            exit 0
+          fi
+
+          {
+            echo
+            echo "=== Logical partition files ==="
+            find "$OUT" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo
+            echo "=== Filesystem type ==="
+          } | tee -a "$REPORT"
+
+          : > "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+          for IMG in "$OUT"/*.img; do
+            [[ -f "$IMG" ]] || continue
+            BASE="$(basename "$IMG" .img)"
+            FTYPE="$(file -b "$IMG" 2>/dev/null || true)"
+            printf '%s: %s\n' "$BASE" "$FTYPE" | tee -a "$REPORT"
+            MNT="$WORK/mount/$BASE"
+            mkdir -p "$MNT"
+            MOUNTED=0
+
+            if grep -qi 'ext[234] filesystem' <<< "$FTYPE"; then
+              if sudo mount -o loop,ro,noload "$IMG" "$MNT" 2>> "$REPORT"; then MOUNTED=1; fi
+            elif grep -qi 'EROFS' <<< "$FTYPE"; then
+              if fsck.erofs --extract="$MNT" "$IMG" >> "$REPORT" 2>&1; then MOUNTED=1; fi
+            elif grep -qi 'squashfs' <<< "$FTYPE"; then
+              if sudo mount -t squashfs -o loop,ro "$IMG" "$MNT" 2>> "$REPORT"; then MOUNTED=1; fi
+            fi
+
+            if (( MOUNTED )); then
+              while IFS= read -r -d '' APK; do
+                PKG="$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+                [[ -n "$PKG" ]] || continue
+                printf '%s\t%s\t%s\n' "$PKG" "$BASE" "${APK#"$MNT"/}" >> "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+                if [[ "$PKG" == "com.gathin.tvhome" ]]; then
+                  DEST="$WORK/report/payloads/com.gathin.tvhome-$BASE.apk"
+                  cp "$APK" "$DEST"
+                  {
+                    echo
+                    echo "=== STOCK HOME LAUNCHER FOUND ==="
+                    echo "Partition: $BASE"
+                    echo "Mounted path: ${APK#"$MNT"/}"
+                    stat -c '%s bytes' "$DEST"
+                    sha256sum "$DEST"
+                    aapt dump badging "$DEST"
+                    aapt dump xmltree "$DEST" AndroidManifest.xml > "$WORK/report/payloads/com.gathin.tvhome-$BASE-manifest.txt"
+                  } | tee -a "$REPORT"
+                fi
+              done < <(find "$MNT" -type f -iname '*.apk' -print0)
+              if (( MOUNTED )) && grep -qi 'ext[234] filesystem\|squashfs' <<< "$FTYPE"; then
+                sudo umount "$MNT" 2>/dev/null || true
+              fi
+            else
+              echo "Not mounted/extracted; APK inventory skipped for $BASE." | tee -a "$REPORT"
+            fi
+          done
+
+          {
+            echo
+            echo "=== APK package inventory ==="
+            cat "$WORK/report/APK_PACKAGE_INVENTORY.txt"
+          } >> "$REPORT"
+
+          if ! grep -q 'com.gathin.tvhome' "$WORK/report/APK_PACKAGE_INVENTORY.txt"; then
+            echo "NOTICE: com.gathin.tvhome APK was not located in the extracted logical partitions." | tee -a "$REPORT"
+          fi
 
       - name: Upload firmware audit report
         if: always()
