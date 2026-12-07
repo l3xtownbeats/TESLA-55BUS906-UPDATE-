@@ -22,7 +22,7 @@ jobs:
       - name: Install inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y p7zip-full binwalk file xxd
+          sudo apt-get install -y 7zip binwalk file xxd cargo
 
       - name: Validate multipart archive and extract
         shell: bash
@@ -36,7 +36,7 @@ jobs:
           test -f part022.rar
           cp part022.rar "${BASE}.part022.rar"
 
-          for n in $(seq -w 1 37); do
+          for n in $(seq -f "%03g" 1 37); do
             f="${BASE}.part${n}.rar"
             if [[ ! -s "$f" ]]; then
               echo "MISSING_VOLUME=$f" | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
@@ -53,7 +53,7 @@ jobs:
             echo "=== Per-volume SHA-256 ==="
           } > "$WORK/report/FIRMWARE_AUDIT.txt"
 
-          for n in $(seq -w 1 37); do
+          for n in $(seq -f "%03g" 1 37); do
             f="${BASE}.part${n}.rar"
             stat -c '%n %s bytes' "$f" >> "$WORK/report/FIRMWARE_AUDIT.txt"
             sha256sum "$f" >> "$WORK/report/FIRMWARE_AUDIT.txt"
@@ -61,12 +61,12 @@ jobs:
 
           echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
           echo "=== Multipart archive integrity test ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
-          7z t "${BASE}.part001.rar" 2>&1 | tee "$WORK/report/7z-test.log"
+          7zz t "${BASE}.part001.rar" 2>&1 | tee "$WORK/report/7z-test.log"
           cat "$WORK/report/7z-test.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
 
           echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
           echo "=== Extraction ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
-          7z x "${BASE}.part001.rar" -o"$WORK/extracted" -y 2>&1 | tee "$WORK/report/7z-extract.log"
+          7zz x "${BASE}.part001.rar" -o"$WORK/extracted" -y 2>&1 | tee "$WORK/report/7z-extract.log"
           cat "$WORK/report/7z-extract.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
 
           echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
