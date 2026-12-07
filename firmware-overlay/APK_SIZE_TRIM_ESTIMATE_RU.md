@@ -11,12 +11,12 @@
 
 | Группа | Число APK | Сумма исходных APK | Решение |
 |---|---:|---:|---|
-| Удаление после reverse-dependency audit | 32 | 568,922,303 bytes (542.57 MiB) | Целевые рекламные/партнёрские, развлекательные и дублирующие приложения |
+| Удаление после reverse-dependency audit | 33 | 571,856,650 bytes (545.36 MiB) | Целевые рекламные/партнёрские, развлекательные и дублирующие приложения |
 | Удаление после функциональных испытаний | 11 | 65,753,152 bytes (62.71 MiB) | TTS, TalkBack, CastPlay/iCasting, phone remote и резервные функции |
 | Обратимое отключение | 2 | 5,509,105 bytes (5.25 MiB) | APK остаются в образе; размер UPDATE не уменьшается |
 | Отключение после первичной настройки | 2 | 1,352,819 bytes (1.29 MiB) | Только после проверки настроек и владельца Wi-Fi |
 
-**Потенциальный объём APK, подлежащих физическому удалению после всех проверок: 634,675,455 bytes (605.27 MiB).** Это верхняя оценка по сумме исходных APK-файлов, а не гарантированное уменьшение готового RAR/BIN на те же мегабайты. Disable-only пакеты в эту цифру не входят.
+**Потенциальный объём APK, подлежащих физическому удалению после всех проверок: 637,609,802 bytes (608.07 MiB).** Это верхняя оценка по сумме исходных APK-файлов, а не гарантированное уменьшение готового RAR/BIN на те же мегабайты. Disable-only пакеты в эту цифру не входят.
 
 ## Самые крупные кандидаты
 
@@ -39,7 +39,7 @@
 
 ### Удалить после reverse-dependency audit
 
-Итого: **568,922,303 bytes (542.57 MiB)**, пакетов: 32. Перед удалением сверить AndroidManifest, services/receivers/providers, shared UID, overlay и текстовые ссылки в init/vendor configuration. Не удалять библиотеку или весь каталог только по совпадению имени.
+Итого: **571,856,650 bytes (545.36 MiB)**, пакетов: 33. Перед удалением сверить AndroidManifest, services/receivers/providers, shared UID, overlay и текстовые ссылки в init/vendor configuration. Не удалять библиотеку или весь каталог только по совпадению имени.
 
 | Package ID | APK bytes | MiB | Путь в исходном образе |
 |---|---:|---:|---|
@@ -59,6 +59,7 @@
 | `fusion.android.tv.demo` | 7,167,222 | 6.84 | `system/product/priv-app/RetailDisplay/RetailDisplay.apk` |
 | `com.google.android.tvrecommendations` | 6,377,493 | 6.08 | `system/product/priv-app/TVRecommendations/TVRecommendations.apk` |
 | `com.google.android.backdrop` | 5,604,083 | 5.34 | `system/product/priv-app/Backdrop/Backdrop.apk` |
+| `com.google.android.syncadapters.calendar` | 2,934,347 | 2.80 | `system/product/app/GoogleCalendarSyncAdapter/GoogleCalendarSyncAdapter.apk` |
 | `com.android.deskclock` | 4,614,702 | 4.40 | `system/product/app/DeskClock/DeskClock.apk` |
 | `com.tianci.localmedia` | 4,438,335 | 4.23 | `system/product/app/SkyLocalMedia/SkyLocalMedia.apk` |
 | `com.mediatek.partner.netflix` | 3,376,489 | 3.22 | `system/product/app/NetflixLaunchService/NetflixLaunchService.apk` |
@@ -140,7 +141,7 @@
 
 ## Физический footprint каталогов приложений
 
-В `PARTITION_CONTENT_INVENTORY.txt` также сохранён `du -x -h -d 4` для реального распакованного system-раздела. Для 42 из 43 кандидатных package directories есть строка размера каталога; сумма округлённых значений составляет примерно **674.66 MiB**. Этот показатель включает находящиеся рядом `oat`/compiled artifacts и другие файлы package directory, поэтому он выше суммы самих APK (**605.27 MiB**). Каталог `PAI` для `android.autoinstalls.config.SW` в top-200 списке отдельно не попал; сам APK — 12,638 bytes.
+В `PARTITION_CONTENT_INVENTORY.txt` также сохранён `du -x -h -d 4` для реального распакованного system-раздела. Для 43 из 44 кандидатных package directories есть строка размера каталога; сумма округлённых значений составляет примерно **679.76 MiB**. Этот показатель включает находящиеся рядом `oat`/compiled artifacts и другие файлы package directory, поэтому он выше суммы самих APK (**608.07 MiB**). Каталог `PAI` для `android.autoinstalls.config.SW` в top-200 списке отдельно не попал; сам APK — 12,638 bytes.
 
 Крупнейшие каталоги по этому read-only `du`-снимку:
 
@@ -157,9 +158,10 @@
 | `system/product/app/talkback` | 30 MiB |
 | `system/product/app/VideosPano` | 26 MiB |
 | `system/app/TVWorkWithAlexa` | 20 MiB |
+| `system/product/app/GoogleCalendarSyncAdapter` | 5.1 MiB |
 | `system/product/app/PlayGamesPano` | 17 MiB |
 
-Значение ~674.7 MiB — округлённая оценка размера каталогов, не контрольная сумма и не точное число удаляемых блоков ext4. Для release-сборки нужен повторный byte-exact `du -B1`/file listing до и после trim, затем `e2fsck`, shrink/repack и измерение реально полученного MStar BIN/RAR.
+Значение ~679.8 MiB — округлённая оценка размера каталогов, не контрольная сумма и не точное число удаляемых блоков ext4. Для release-сборки нужен повторный byte-exact `du -B1`/file listing до и после trim, затем `e2fsck`, shrink/repack и измерение реально полученного MStar BIN/RAR.
 
 ## Почему это ещё не готовый UPDATE
 
