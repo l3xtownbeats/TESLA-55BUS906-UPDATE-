@@ -1,0 +1,110 @@
+# TESLA S906 Lite MAX — матрица очистки заводского APK-инвентаря
+
+Дата аудита исходного пакета: 2026-12-07  
+Исходный MStar BIN SHA-256: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd`  
+Источник Package ID/path: артефакт `TESLA-S906-firmware-audit`, workflow run #21, ветка `lite-firmware-audit`.  
+Статус: **матрица очистки и контрольный allowlist; это ещё не изменённый и не подписанный firmware image.**
+
+## Правило
+
+Удалять нужно физически из исходной файловой системы `system`/`product` только после того, как:
+1. пакет подтверждён в APK inventory;
+2. проверены manifest, providers, receivers, services, shared UID, привилегии, overlay и reverse dependencies;
+3. пакет не требуется Android TV, Live TV, Settings, HDMI/CEC, Bluetooth, audio, DRM/HDCP, обновлению или восстановлению;
+4. сформирован список удалённых файлов с SHA-256 и размером;
+5. сохранён исходный образ для отката и выполнен повторный тест зависимостей.
+
+Простая команда `pm uninstall --user 0` или `pm disable-user` не удаляет APK из заводского `system/product` и не уменьшает размер firmware image. Не удалять целые разделы или библиотеки по названию приложения.
+
+## Целевые удаления из системного образа
+
+Все Package ID в этой таблице присутствуют в опубликованном заводском APK inventory. Колонка «путь» указывает исходный APK-каталог, а не команду удаления.
+
+| Назначение | Package ID | Исходный путь в образе | Решение |
+|---|---|---|---|
+| Facebook Watch | `com.facebook.katana` | `system/app/FacebookWatch` | УДАЛИТЬ |
+| Prime Video | `com.amazon.amazonvideo.livingroom` | `system/app/PrimeVideo` | УДАЛИТЬ |
+| Google Play Games | `com.google.android.play.games` | `system/product/app/PlayGamesPano` | УДАЛИТЬ |
+| Google Play Movies | `com.google.android.videos` | `system/product/app/VideosPano` | УДАЛИТЬ |
+| YouTube TV | `com.google.android.youtube.tv` | `system/product/app/YouTubeLeanback` | УДАЛИТЬ; владелец сможет поставить из Play Store |
+| YouTube Music | `com.google.android.youtube.tvmusic` | `system/product/app/YouTubeMusicTVPrebuilt` | УДАЛИТЬ |
+| E-POP | `com.smartdevice.epopplayer` | `system/app/EPOP` | УДАЛИТЬ |
+| Daily Play | `com.smartdevice.recommendation` | `system/app/DailyPlay` | УДАЛИТЬ |
+| QJY Browser | `com.qjy.browser` | `system/app/QJYBrowser` | УДАЛИТЬ |
+| E-Manual | `com.Smartdevice.emanual` | `system/app/EManual` | УДАЛИТЬ |
+| Sky Local Media / OEM-плеер | `com.tianci.localmedia` | `system/product/app/SkyLocalMedia` | УДАЛИТЬ; MediaProvider и аппаратные codecs оставить |
+| Netflix | `com.netflix.ninja` | `system/app/Netflix` | УДАЛИТЬ |
+| Netflix Observer | `com.mstar.netflixobserver` | `system/product/app/MNetflixObserver` | УДАЛИТЬ |
+| Netflix Launch Service | `com.mediatek.partner.netflix` | `system/product/app/NetflixLaunchService` | УДАЛИТЬ |
+| Google Voice Search / Katniss | `com.google.android.katniss` | `system/product/priv-app/Katniss` | УДАЛИТЬ после проверки, что внутренний поиск Settings остаётся рабочим |
+| Google Text-to-Speech | `com.google.android.tts` | `system/product/app/GoogleTTS` | УДАЛИТЬ после проверки озвучивания/доступности |
+| TalkBack | `com.google.android.marvin.talkback` | `system/product/app/talkback` | УДАЛИТЬ, если экранное чтение не используется |
+| Android TV Remote Service | `com.google.android.tv.remote.service` | `system/product/priv-app/AtvRemoteService` | УДАЛИТЬ после проверки, что управление ТВ с телефона не нужно |
+| Alexa integration | `com.smartdevice.tvworkwithalexa` | `system/app/TVWorkWithAlexa` | УДАЛИТЬ; отдельно проверить, что INPUT/HDMI/AV не зависят от OEM-сервиса |
+| Swaiot Home TV | `com.security.SwaiotTV` | `system/app/SwaiotHome` | УДАЛИТЬ |
+| Oceanus Demo / Market | `com.sky.market` | `system/app/OceanusDemo` | УДАЛИТЬ |
+| Retail Demo | `fusion.android.tv.demo` | `system/product/priv-app/RetailDisplay` | УДАЛИТЬ после проверки физической кнопки INPUT и режима восстановления |
+| ARC Recommendation | `com.smartdevice.acr.recommendation` | `system/app/AcrRecommendation` | УДАЛИТЬ |
+| Bluetooth Audio utility (не Bluetooth framework) | `com.smartdevice.duplebluetooth` | `system/app/BluetoothAudio` | УДАЛИТЬ только это приложение; `com.android.bluetooth`, HAL и BT stack сохранить |
+| Basic Dreams | `com.android.dreams.basic` | `system/app/BasicDreams` | УДАЛИТЬ |
+| Google Backdrop / Ambient | `com.google.android.backdrop` | `system/product/priv-app/Backdrop` | УДАЛИТЬ, если Ambient Mode не нужен |
+| HTML Viewer | `com.android.htmlviewer` | `system/app/HTMLViewer` | УДАЛИТЬ; Android WebView и Trichrome сохранить |
+| Print Spooler | `com.android.printspooler` | `system/app/PrintSpooler` | УДАЛИТЬ |
+| Wallpaper Backup | `com.android.wallpaperbackup` | `system/app/WallpaperBackup` | УДАЛИТЬ |
+| Calendar Sync Adapter | `com.google.android.syncadapters.calendar` | `system/product/app/GoogleCalendarSyncAdapter` | УДАЛИТЬ; Calendar Provider оставить |
+| Local Backup Transport | `com.android.localtransport` | `system/priv-app/LocalTransport` | УДАЛИТЬ, если локальное резервное копирование не используется |
+| Shared Storage Backup | `com.android.sharedstoragebackup` | `system/priv-app/SharedStorageBackup` | УДАЛИТЬ, если резервное копирование не используется |
+| User Dictionary Provider | `com.android.providers.userdictionary` | `system/priv-app/UserDictionaryProvider` | УДАЛИТЬ только после теста Gboard, автокоррекции и пользовательского ввода |
+| Google TV Recommendations | `com.google.android.tvrecommendations` | `system/product/priv-app/TVRecommendations` | УДАЛИТЬ; `com.android.settings.intelligence` оставить для внутреннего поиска |
+| BugReportSender | `com.google.android.tv.bugreportsender` | `system/product/app/BugReportSender` | УДАЛИТЬ |
+| Second Screen Setup Auth Bridge | `com.google.android.sss.authbridge` | `system/product/priv-app/SssAuthbridgePrebuilt` | УДАЛИТЬ, если соответствующая функция второго экрана не используется |
+| DeskClock | `com.android.deskclock` | `system/product/app/DeskClock` | УДАЛИТЬ; часы главного экрана CleanYourTV не зависят от приложения часов |
+| LeanKey Keyboard Pro | `com.liskovsoft.leankeyboard` | `system/app/LeanKeyKeyboard` | УДАЛИТЬ; оставить Gboard `com.google.android.inputmethod.latin` |
+| iCasting TV (вероятный CastPlay TV) | `com.smartdevice.dtv.icast` | `system/app/iCasting_TV` | ПРОВЕРИТЬ label и экран приложения; удалить, если это указанное владельцем CastPlay TV |
+| Google Feedback / Market feedback | `com.google.android.feedback` | `system/product/priv-app/GoogleFeedback` | УДАЛИТЬ |
+
+**Примечания к точности названий.**
+- Отдельный пакет `com.google.android.music` в инвентаре не обнаружен; найден YouTube Music `com.google.android.youtube.tvmusic`, он включён в удаление.
+- Отдельный DemonNow Pro в заводском APK inventory не обнаружен. `userdata` не было полностью извлечено, поэтому установить, находится ли он в пользовательской области телевизора, пока нельзя.
+- `CastPlay TV` не встретился под таким именем. Инвентарь содержит `com.smartdevice.dtv.icast` из каталога `iCasting_TV`; удалять его можно только после подтверждения, что это именно нужная владельцу плитка.
+- RAM Cleaner `com.booster.ram.ramcleaner` в заводском system/vendor inventory отсутствует и не включается в firmware или provisioning ZIP. Он остаётся необязательным package preference в CleanYourTV; приложение устанавливает/удаляет владелец.
+
+## Отключение, а не физическое удаление
+
+| Package ID | Решение | Почему |
+|---|---|---|
+| `com.smartdevice.speedchannels` | ОТКЛЮЧИТЬ обратимо; удаление APK только после dependency audit | OEM-служба может иметь связи с Launcher/TV input |
+| `com.android.dynsystem` | ОТКЛЮЧИТЬ только после проверки штатного обновления/восстановления | Это Android Dynamic System Updates, не MStar USB UPDATE; не удалять recovery/update stack |
+
+## Hold / проверка перед окончательным решением
+
+| Package ID | Путь | Требование |
+|---|---|---|
+| `com.android.companiondevicemanager` | `system/app/CompanionDeviceManager` | Проверить Bluetooth pairing, пульт и устройства; затем удалить, если не используется |
+| `com.smartdevice.myapp` | `system/app/MyApp` | Проверить OEM receivers/services, factory shortcuts и vendor calls |
+| `com.mstar.android.tv.disclaimercustomization` | `system/product/app/VendorDisclaimer` | Удалить после проверки, что нет связи с региональными/сертификационными экранами и tvcertificate |
+| `android.autoinstalls.config.SW` | `system/app/PAI` | Проверить first-boot / partner auto-install; убрать после завершения первоначальной настройки, если пакет не нужен |
+| `com.google.android.onetimeinitializer` | `system/product/priv-app/GoogleOneTimeInitializer` | Отключить после успешной первоначальной настройки |
+| `com.google.android.partnersetup` | `system/product/priv-app/GooglePartnerSetup` | Отключить после успешной первоначальной настройки |
+| `com.google.android.tungsten.setupwraith` | `system/product/priv-app/SetupWraithPrebuilt` | Пока сохранить: проверить владельца сохранённой Wi-Fi сети, не потерять сеть/ADB |
+
+## Protected keep-list — не удалять
+
+- **Android core:** `com.android.tv.settings`, `com.android.systemui`, permission controller, settings/media/TV/downloads/contacts/calendar/external storage providers, Package Installer, Shell, Input Devices, Network Stack, KeyChain, cert installer, Secure Element.
+- **Google Play and search:** `com.android.vending`, `com.google.android.gms`, `com.google.android.gsf`, Google Ext Services/Shared, `com.android.settings.intelligence` (внутренний поиск Settings), WebView, Trichrome, Gboard, TV framework stubs.
+- **TV / OEM:** `com.smartdevice.livetv`, `com.mediatek.tvinput`, `com.mediatek.tvinputservice.arbitratorservice`, `com.mediatek.tv.agent`, `com.mediatek.network`, `com.mediatek.hotkey.dispatcher`, `com.mediatek.OledFuctionService`, `com.smartdevice.factory`, `com.smartdevice.firewall`.
+- **HOME rollback:** `com.google.android.tvlauncher` и оба launcher customizer сохранять, пока CleanYourTV не назначен HOME и не прошёл cold-boot / rollback tests. После успешной передачи HOME можно отключать stock launcher; физически удалять его в первом образе не требуется.
+- **Google Cast:** `com.google.android.apps.mediashell` оставить, пока не доказано, что Cast не нужен.
+- **Hardware/media/security:** Bluetooth framework, Mali/GPU/HWC, SurfaceFlinger, MediaCodec/OMX, 4K/HDR, Widevine, HDCP, OEM Crypto, Audio HAL/DSP, DTS, HDMI/CEC, tuner/TV input, PQ/AQ, EDID, TCON, gamma, panel calibration, NVRAM, MAC/serial, certificates, MBOOT/MBOOTBAK, vbmeta, recovery, update scripts и partition table.
+
+## Размеры и ожидаемая экономия
+
+- Предыдущий read-only inventory зафиксировал Package ID и APK paths, но не файл-размеры отдельных APK.
+- Новый CI inventory добавляет реальные bytes, SHA-256 и source path на каждый APK и directory-usage summary. Не публиковать оценку экономии до получения этого отчёта.
+- Сжатие удаления APK из ext4 внутри неизменного logical partition уменьшает занятые данные и потенциально размер сжатого архива, но само по себе **не уменьшает размер выделенного logical partition**. Чтобы реально уменьшить размер firmware payload, нужно безопасно пересобрать filesystem / super layout и MStar container.
+
+## Release gate
+
+Заводской BIN — MStar `SW4H`, содержит `MBOOT`, `MBOOTBAK`, `vbmeta`, `vbmeta_system`, `tvconfig`, `tvcertificate` и динамические system/vendor partitions. Read-only аудит обнаружил Secure Boot / RSA / SHA / AVB verification symbols; `vbmeta` использует `SHA256_RSA4096`. Удаление или замена файлов изменит хэши содержимого и требует подписи, принимаемой OEM boot/update verifier. Ветка не содержит подтверждённого OEM private signing key. Поэтому до подтверждения доверенной подписи, восстановления и теста на точном TESLA 9K53G/55G7A **не выдавать изменённый BIN как готовый прошивочный UPDATE и не отключать verification**.
+
+Не изменять ради экономии `tvcertificate`, `tvconfig`, MBOOT, vbmeta, recovery, FRC, PQ/AQ, EDID, TCON, gamma, panel timing, audio calibration, DRM/HDCP или пользовательские ключи.
