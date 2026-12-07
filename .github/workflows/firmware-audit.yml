@@ -545,19 +545,21 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text(encoding="utf-8"))
-          inventory_path = Path("$RUNNER_TEMP/tesla-fw/report/APK_PACKAGE_INVENTORY.txt")
+          work = Path(os.environ["RUNNER_TEMP"]) / "tesla-fw" / "report"
+          inventory_path = work / "APK_PACKAGE_INVENTORY.txt"
           rows = {}
           for line in inventory_path.read_text(encoding="utf-8").splitlines():
-              cols = line.split("\\t")
+              cols = line.split("\t")
               if len(cols) < 7 or not cols[0].isdigit():
                   continue
               size, package, label, version, digest, partition, relative = cols[:7]
               rows.setdefault(package, []).append({
                   "size_bytes": int(size),
-                  "path": f"{partition}/{relative}",
+                  "path": relative,
                   "sha256": digest
               })
 
@@ -604,7 +606,7 @@ jobs:
                   )
               report += ["", f"PASS: {len(expected)} packages / {measured_total} bytes.", ""]
 
-          out = Path("$RUNNER_TEMP/tesla-fw/report/APK_TRIM_SIZE_CROSSCHECK.txt")
+          out = work / "APK_TRIM_SIZE_CROSSCHECK.txt"
           out.write_text("\\n".join(report) + "\\n", encoding="utf-8")
           print(out.read_text(encoding="utf-8"))
           PY
