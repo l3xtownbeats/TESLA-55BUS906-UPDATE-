@@ -35,17 +35,14 @@
 
 Снимок реального телевизора ранее показывал активный Home component `com.gathin.tvhome/.MainActivity`. Это доказывает, что CleanYourTV был установлен отдельно от проверенного factory system/vendor образа. Цель Lite MAX: собрать официальный CleanYourTV из upstream, установить его как обычное приложение в `/data/app` и назначить основным HOME; после заставки Android TV должен открываться CleanYourTV. `com.google.android.tvlauncher` можно отключать только после успешного Home handover и холодных загрузок, сохраняя recovery/restore path. Чистая установка сама по себе CleanYourTV не содержит, поэтому нужен provisioning этап.
 
-## RAM Cleaner
+## RAM Cleaner — только необязательная пользовательская установка
 
-Отдельная проверка GitHub Actions завершилась успешно:
-- package: `com.booster.ram.ramcleaner`, label «Очистка памяти»;
-- размер: 45,814 байт;
-- SHA-256: `d128a09aad56b30e96dc86e508ea4e7212ba79320777149aa720b92ea4cbe275`;
-- minSdk 16, targetSdk 30; Leanback launchable activity присутствует;
-- ZIP integrity и APK signature verification пройдены.
-- APK хранится в overlay как обычное приложение, не `system/priv-app`. Привилегированные разрешения не добавляются.
-
-Сертификат APK — generic AOSP testkey. Подпись текущей копии RAM Cleaner на телевизоре не снята, поэтому обновление существующей установки поверх неё запрещено до сравнения сертификатов.
+- Заводские `system`/`vendor` разделы не содержат `com.booster.ram.ramcleaner`.
+- Исторический APK payload и старый отчёт его подписи больше не являются частью актуальной ветки. Их нельзя использовать при сборке или установке.
+- В актуальном provisioning ZIP RAM Cleaner APK отсутствует; пакет не входит в firmware, system/product/vendor или ZIP.
+- `com.booster.ram.ramcleaner` присутствует только как необязательная первая запись `dock_apps`/`library_apps`.
+- Provisioner выполняет только read-only `pm path`, чтобы определить, установлен ли пакет. Он не устанавливает, не обновляет, не включает, не восстанавливает и не удаляет RAM Cleaner.
+- Если владелец установил приложение самостоятельно, CleanYourTV показывает его первым; если пакет отсутствует, запись пропускается без пустой плитки.
 
 ## Главный экран по эталону
 
