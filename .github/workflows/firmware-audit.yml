@@ -285,7 +285,7 @@ jobs:
               {
                 echo
                 echo "=== INFO / TV Settings text references in $BASE ==="
-                find "$MNT" -type f \( -iname '*.xml' -o -iname '*.rc' -o -iname '*.conf' -o -iname '*.cfg' -o -iname '*.prop' -o -iname '*.json' -o -iname '*.ini' -o -iname '*.kl' \) -size -2M -print0 2>/dev/null \\
+                find "$MNT" -type f \( -iname '*.xml' -o -iname '*.rc' -o -iname '*.conf' -o -iname '*.cfg' -o -iname '*.prop' -o -iname '*.json' -o -iname '*.ini' -o -iname '*.kl' \) -size -2M -print0 2>/dev/null \
                   | xargs -0 -r grep -I -n -E 'KEYCODE_INFO|KEYCODE_SETTINGS|TvSettingsPlus|com\.android\.tv\.settings|com\.mediatek\.hotkey\.dispatcher|ACTION_SETTINGS' 2>/dev/null \\
                   | head -n 500 || true
               } >> "$WORK/report/REMOTE_INFO_SETTINGS_AUDIT.txt"
