@@ -8,6 +8,8 @@ on:
       - 'firmware-overlay/tvhome-theme/**'
       - 'firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk'
       - 'firmware-overlay/RAM_CLEANER_PAYLOAD.md'
+      - 'firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md'
+      - 'firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md'
       - '.github/workflows/home-layout-pack.yml'
   workflow_dispatch:
 
@@ -26,6 +28,8 @@ jobs:
             firmware-overlay/tvhome-theme
             firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk
             firmware-overlay/RAM_CLEANER_PAYLOAD.md
+            firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md
+            firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md
           sparse-checkout-cone-mode: false
 
       - name: Validate theme and APK payload
@@ -40,11 +44,14 @@ jobs:
           assert cfg.get("dock_row") is False
           assert cfg.get("columns") == 6
           assert cfg.get("always_show_names") is True
+          assert cfg.get("fill_dock") is True
           assert "hidden_apps" not in cfg
           apk = Path("firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk")
           assert apk.is_file() and apk.stat().st_size == 45814
           for name in ("APPLY_TESLA_HOME_THEME.ps1", "APPLY_TESLA_HOME_THEME.cmd", "README_RU.md"):
               assert (Path("firmware-overlay/tvhome-theme") / name).is_file()
+          assert Path("firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md").is_file()
+          assert Path("firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md").is_file()
           print("PASS: RAM Cleaner first, six-column plain grid, labels visible; apps are not hidden.")
           print(f"PASS: RAM Cleaner APK present: {apk.stat().st_size} bytes.")
           PY
@@ -74,6 +81,8 @@ jobs:
           cp firmware-overlay/tvhome-theme/README_RU.md "$OUT/tvhome-theme/"
           cp firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk "$OUT/RAMCleaner/"
           cp firmware-overlay/RAM_CLEANER_PAYLOAD.md "$OUT/"
+          cp firmware-overlay/HOME_SCREEN_DEFAULT_LAYOUT_RU.md "$OUT/"
+          cp firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md "$OUT/"
           mkdir -p dist
           (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/TESLA_S906_Home_First_Tile_Provisioning.zip" TESLA_S906_Home_First_Tile)
 

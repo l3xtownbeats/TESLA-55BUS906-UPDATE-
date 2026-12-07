@@ -82,11 +82,15 @@
 Сохранить APK `com.booster.ram.ramcleaner` из отдельного репозитория RAM-Cleaner-7:
 `firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk`.
 
-Штатный launcher по аудиту устройства — `com.gathin.tvhome/.MainActivity`. На референсном экране `TESLA-55BUS906/Screenshot_2026-11-28_222216.png` плитка «Очистка памяти» находится в первой позиции сетки: строка 1, колонка 1 (верхняя левая плитка). Это целевое расположение по умолчанию для Lite.
+Эталон: `TESLA-55BUS906/Screenshot_2026-11-28_222216.png`. Плитка «Очистка памяти» должна быть в строке 1 / колонке 1 (верхняя левая позиция), сетка — шесть колонок, подписи приложений видны под плитками.
 
-Пока не найден APK/исходный код или экспорт данных `com.gathin.tvhome`, автоматическую запись порядка ярлыков нельзя считать выполненной. Не подменять неизвестный формат настроек вымышленным XML/JSON и не стирать базу лаунчера. После получения штатного APK и данных определить способ задания порядка; изменить только порядок ярлыков; проверить первый запуск, холодную загрузку и сохранение позиции после перезагрузки.
+Дамп реального ТВ фиксирует активный Home component `com.gathin.tvhome/.MainActivity`. Однако аудит factory system/vendor image обнаружил Google TV Launcher `com.google.android.tvlauncher`, а `com.gathin.tvhome` и RAM Cleaner там отсутствуют. Следовательно, CleanYourTV из снимка установлен отдельно; его наличие после чистой перепрошивки не гарантируется. Не подменять его APK и не удалять Google TV Launcher без отдельного подтверждения совместимости.
 
-RAM Cleaner должен быть установлен как обычное приложение, не в `system/priv-app`; не добавлять privileged permissions, не менять подпись. Сохранить настройки/данные пользователя при обновлении, если формат и миграция данных это позволяют. Не принуждать Cleaner к автозапуску и не считать его ускоряющий эффект доказанным без замеров.
+Для CleanYourTV v3.6.0 найден поддерживаемый theme overlay: `/sdcard/Android/data/com.gathin.tvhome/files/config.json`, доступный через ThemeProvider `content://com.gathin.tvhome.theme/config.json`. Windows provisioner сохраняет старый внешний JSON, объединяет его с новой раскладкой, поднимает RAM Cleaner на первую позицию, проверяет запись чтением и назначает CleanYourTV default HOME через Android PackageManager. Он не заменяет APK лаунчера и не force-stop'ит его. Provisioner требует установленный CleanYourTV с совместимым ThemeProvider и ADB; на физическом ТВ ещё не запускался.
+
+Важно: изменение theme signature может сбросить приватные настройки CleanYourTV (animations, advanced effects, wallpaper choice, dock opacity, clock format и другие). Старый внешний JSON резервируется; приватные SharedPreferences недоступны без root. Смена `dock_apps` также делает прежний ручной `order.txt` несовместимым. RAM Cleaner гарантированно получает первый приоритет; прежний ручной порядок остальных плиток не реконструируется.
+
+RAM Cleaner остаётся обычным приложением в `system/app`, не в `system/priv-app`; не менять подпись и не выдавать privileged permissions. Не принуждать Cleaner к автозапуску и не считать его эффект на производительность доказанным без замеров.
 
 ## 5. Какой релиз проектируется
 

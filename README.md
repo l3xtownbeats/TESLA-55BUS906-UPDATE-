@@ -7,8 +7,11 @@
 ## Материалы этой ветки
 
 - [Профиль TESLA S906 Lite на русском](TESLA_S906_LITE_PROFILE_RU.md) — цели, безопасный список удаляемых кандидатов, что обязательно сохранить и методика сравнения Stock/Lite.
-- [Read-only workflow проверки архивной прошивки](.github/workflows/firmware-audit.yml) — проверка алиасов/целостности всех 37 RAR-томов, извлечение и анализ контейнера; отдельная проверка APK RAM Cleaner с aapt/apksigner.
-- `firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk` — сохраняемое приложение. Требование по главному экрану: ярлык «Очистка памяти» первым, в верхнем левом углу, как на референсном снимке.
+- [Отчёт фактического аудита](firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md) — проверка 37 RAR-томов, извлечение MStar container и logical partitions, обнаруженный состав HOME/TV.
+- [Workflow аудита прошивки](.github/workflows/firmware-audit.yml) — проверка архива, извлечение, APK inventory и read-only AVB inspection.
+- [Workflow пакета главного экрана](.github/workflows/home-layout-pack.yml) — синтаксическая проверка provisioner и ZIP для Windows.
+- `firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk` — сохраняемое приложение.
+- [Windows provisioner](firmware-overlay/tvhome-theme/APPLY_TESLA_HOME_THEME.ps1) — на существующем CleanYourTV закрепляет RAM Cleaner первой плиткой и задаёт этот launcher как HOME.
 
 ## Известная аппаратная конфигурация
 
@@ -20,6 +23,6 @@
 
 ## Статус
 
-**Custom firmware image не собран и не готов к прошивке.** Следующий этап — восстановить правильные имена недостающих RAR-томов из загруженных short aliases, пройти проверку целостности, извлечение и сравнение target/board/region/panel/bootloader. Проверка APK запускается независимо от большого архива. Отдельно требуется выяснить secure boot, подписи и штатный update verifier. Нельзя считать имя архива или принадлежность к MStar доказательством совместимости.
+**Исходные 37 томов прошли проверку, контейнер и logical partitions извлечены; custom firmware image всё ещё не собран и не готов к прошивке.** В заводском system/vendor обнаружен Google TV Launcher, но не CleanYourTV; лаунчер на референсном снимке был установлен отдельно. AVB/secure boot/подписи и штатный update verifier требуют отдельного подтверждения. Не прошивать модифицированный образ до завершения этих проверок.
 
 Изменения профиля и workflow находятся в ветке `lite-firmware-audit`; основная ветка `main` не затронута.

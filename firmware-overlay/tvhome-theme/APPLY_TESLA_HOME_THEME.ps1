@@ -1,5 +1,6 @@
 param(
-    [string]$Serial
+    [string]$Serial,
+    [switch]$Reboot
 )
 
 $ErrorActionPreference = "Stop"
@@ -29,11 +30,11 @@ try {
         throw "config.json is missing beside this script."
     }
 
-    $theme = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($theme.dock_apps.Count -lt 1 -or $theme.dock_apps[0] -ne $CleanerPackage) {
+    $template = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (@($template.dock_apps).Count -lt 1 -or $template.dock_apps[0] -ne $CleanerPackage) {
         throw "RAM Cleaner is not first in dock_apps. No changes were made."
     }
-    if ($theme.dock_row -ne $false -or [int]$theme.columns -ne 6 -or $theme.always_show_names -ne $true) {
+    if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or $template.always_show_names -ne $true) {
         throw "Theme does not match the requested six-column reference layout. No changes were made."
     }
 
@@ -53,13 +54,33 @@ try {
         $script:SelectedSerial = ($devices[0] -split '\s+')[0]
     }
 
-    # Do not overwrite an existing RAM Cleaner installation. Install the audited APK only if absent.
+    $userText = (Invoke-Adb -AdbArgs @("shell", "am get-current-user")) -join ""
+    if ($userText -notmatch '^\d+$') {
+        throw "Could not determine current Android user: $userText"
+    }
+    $user = $userText.Trim()
+
+    $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
+    if (-not (($packagePath -join [Environment]::NewLine) -match "package:")) {
+        throw "$Package is not installed. This script will not replace or install another launcher."
+    }
+
+    $packageDump = (Invoke-Adb -AdbArgs @("shell", "dumpsys package $Package")) -join [Environment]::NewLine
+    if ($packageDump -notmatch [regex]::Escape("com.gathin.tvhome.theme") -or $packageDump -notmatch "ThemeProvider") {
+        throw "The installed app does not expose the expected CleanYourTV ThemeProvider. No theme files were changed."
+    }
+    $version = [regex]::Match($packageDump, 'versionName=([^\s]+)')
+    if ($version.Success -and $version.Groups[1].Value -ne "3.6") {
+        Write-Warning "Detected launcher version $($version.Groups[1].Value), not source version 3.6. Provider exists; continue only after confirming compatibility."
+    }
+
+    # Do not overwrite an existing RAM Cleaner installation or its data.
     $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
     if (-not (($cleanerPath -join [Environment]::NewLine) -match "package:")) {
         if (-not (Test-Path -LiteralPath $CleanerApk)) {
             throw "RAM Cleaner is absent on the TV and its APK is missing from this provisioning package."
         }
-        Write-Host "RAM Cleaner is not installed; installing the validated APK as a normal user app."
+        Write-Host "RAM Cleaner is absent; installing the validated APK as a normal app."
         Invoke-Adb -AdbArgs @("install", "-r", $CleanerApk) | Out-Host
         $cleanerPath = Invoke-Adb -AdbArgs @("shell", "pm path $CleanerPackage")
         if (-not (($cleanerPath -join [Environment]::NewLine) -match "package:")) {
@@ -68,66 +89,93 @@ try {
     } else {
         Write-Host "RAM Cleaner is already installed; its APK and app data will not be overwritten."
     }
+    Invoke-Adb -AdbArgs @("shell", "pm enable --user $user $CleanerPackage") | Out-Null
 
-    $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
-    if (-not (($packagePath -join [Environment]::NewLine) -match "package:")) {
-        throw "$Package is not installed. This script will not replace the launcher or install another APK."
-    }
-
-    $packageDump = (Invoke-Adb -AdbArgs @("shell", "dumpsys package $Package")) -join [Environment]::NewLine
-    if ($packageDump -notmatch [regex]::Escape("com.gathin.tvhome.theme")) {
-        throw "The installed app does not expose the expected CleanYourTV ThemeProvider. No theme files were changed."
-    }
-    $version = [regex]::Match($packageDump, 'versionName=([^\s]+)')
-    if ($version.Success -and $version.Groups[1].Value -ne "3.6") {
-        Write-Warning "Detected launcher version $($version.Groups[1].Value), not source version 3.6. Provider exists; visually verify the result."
-    }
-
+    # Read and merge the existing theme. Only the layout keys below are changed.
     $backupDir = Join-Path $PSScriptRoot "backup"
     New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $theme = @{}
     try {
         $oldConfig = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
         $oldText = ($oldConfig -join [Environment]::NewLine).Trim()
         if ($oldText) {
+            $oldObject = $oldText | ConvertFrom-Json
+            if ($null -eq $oldObject -or $oldObject -is [string] -or $oldObject -is [array]) {
+                throw "Existing config.json root is not a JSON object; refusing to overwrite it."
+            }
+            $oldObject.PSObject.Properties | ForEach-Object { $theme[$_.Name] = $_.Value }
             $backupPath = Join-Path $backupDir "config-before-$stamp.json"
             [System.IO.File]::WriteAllText($backupPath, $oldText, (New-Object System.Text.UTF8Encoding($false)))
-            Write-Host "Previous theme backed up: $backupPath"
+            Write-Host "Previous external theme backed up: $backupPath"
         }
     } catch {
-        Write-Host "No readable previous theme file; continuing without an external-config backup."
+        $message = $_.Exception.Message
+        if ($message -match '(?i)FileNotFoundException|No such file|not found') {
+            Write-Host "No previous external config.json; starting from the supplied Tesla theme."
+        } else {
+            throw "Could not safely read the previous theme; refusing to replace it. $message"
+        }
     }
 
-    Invoke-Adb -AdbArgs @("push", $ConfigPath, $RemoteConfig) | Out-Null
-    Invoke-Adb -AdbArgs @("shell", "content write --uri $Provider/config.json < $RemoteConfig") | Out-Null
+    $oldDock = @()
+    if ($theme.ContainsKey("dock_apps")) {
+        $oldDock = @($theme["dock_apps"])
+        if ($oldDock | Where-Object { $_ -isnot [string] }) {
+            throw "Existing dock_apps is not a list of package names; refusing to discard it."
+        }
+    }
+    $theme["dock_apps"] = @($CleanerPackage) + @($oldDock | Where-Object { $_ -ne $CleanerPackage })
+    $theme["dock_row"] = $false
+    $theme["fill_dock"] = $true
+    $theme["columns"] = 6
+    $theme["always_show_names"] = $true
 
+    $json = $theme | ConvertTo-Json -Depth 50
+    $localConfig = Join-Path $env:TEMP "tesla-s906-home-config-$stamp.json"
+    [System.IO.File]::WriteAllText($localConfig, $json, (New-Object System.Text.UTF8Encoding($false)))
     $revision = "TESLA-S906-LITE-$stamp-$([guid]::NewGuid().ToString('N').Substring(0,8))"
-    $localRevision = Join-Path $env:TEMP "tesla-s906-home-theme-revision.txt"
+    $localRevision = Join-Path $env:TEMP "tesla-s906-home-revision-$stamp.txt"
     [System.IO.File]::WriteAllText($localRevision, $revision, (New-Object System.Text.UTF8Encoding($false)))
-    Invoke-Adb -AdbArgs @("push", $localRevision, $RemoteRevision) | Out-Null
-    Invoke-Adb -AdbArgs @("shell", "content write --uri $Provider/theme_revision < $RemoteRevision") | Out-Null
 
-    $readBack = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
-    $verified = ($readBack -join [Environment]::NewLine) | ConvertFrom-Json
-    if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.columns -ne 6 -or $verified.dock_row -ne $false -or $verified.always_show_names -ne $true) {
-        throw "Theme write completed, but read-back validation failed."
+    try {
+        Invoke-Adb -AdbArgs @("push", $localConfig, $RemoteConfig) | Out-Null
+        Invoke-Adb -AdbArgs @("shell", "content write --uri $Provider/config.json < $RemoteConfig") | Out-Null
+        Invoke-Adb -AdbArgs @("push", $localRevision, $RemoteRevision) | Out-Null
+        Invoke-Adb -AdbArgs @("shell", "content write --uri $Provider/theme_revision < $RemoteRevision") | Out-Null
+
+        $readBack = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
+        $verified = ($readBack -join [Environment]::NewLine) | ConvertFrom-Json
+        if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.columns -ne 6 -or
+            $verified.dock_row -ne $false -or $verified.always_show_names -ne $true) {
+            throw "Theme write completed, but read-back validation failed."
+        }
+    } finally {
+        Invoke-Adb -AdbArgs @("shell", "rm -f $RemoteConfig $RemoteRevision") | Out-Null
+        Remove-Item -LiteralPath $localConfig, $localRevision -Force -ErrorAction SilentlyContinue
     }
 
-    Invoke-Adb -AdbArgs @("shell", "am force-stop $Package") | Out-Null
-    $start = Invoke-Adb -AdbArgs @("shell", "am start -n $Package/.MainActivity")
-    Invoke-Adb -AdbArgs @("shell", "rm -f $RemoteConfig $RemoteRevision") | Out-Null
-    Remove-Item -LiteralPath $localRevision -Force -ErrorAction SilentlyContinue
-
-    if (($start -join [Environment]::NewLine) -match "(?i)Error:") {
-        Write-Warning "Config is saved, but Home did not report a clean restart. Press Home or reboot the TV."
-    } else {
-        Write-Host "CleanYourTV restarted."
+    # Android 10 PackageManagerShellCommand supports setting the HOME role holder.
+    Invoke-Adb -AdbArgs @("shell", "cmd package set-home-activity --user $user $Package") | Out-Null
+    $home = Invoke-Adb -AdbArgs @("shell", "cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.HOME")
+    if (($home -join [Environment]::NewLine) -notmatch [regex]::Escape($Package)) {
+        throw "Theme is saved, but CleanYourTV did not become the resolved default HOME: $($home -join ' ')"
     }
+
     Write-Host "Theme written and read back successfully."
+    Write-Host "Verified default HOME: $Package"
     Write-Host "Expected first tile: Очистка памяти (row 1, column 1)."
     Write-Host "Grid: six columns, visible app labels, one plain grid."
-    Write-Host "No launcher APK was replaced; HOME default and Google TV were not changed."
-    Write-Host "Visually confirm the top-left tile on the TV."
+    Write-Host "No launcher APK was replaced; Google TV Launcher remains available as fallback."
+    Write-Warning "The theme signature update can reset selected CleanYourTV preferences. The prior external config.json was backed up; private launcher preferences are not backed up by this script."
+    Write-Warning "Changing dock_apps invalidates CleanYourTV's old manual tile order. RAM Cleaner is first; other apps follow launcher sorting."
+    Write-Host "The launcher was not force-stopped, preserving its running remote-control helper services."
+    if ($Reboot) {
+        Write-Host "Rebooting so Home reads the updated configuration."
+        Invoke-Adb -AdbArgs @("reboot") | Out-Null
+    } else {
+        Write-Host "Configuration is saved. Reboot the TV normally to load the new layout."
+    }
 } catch {
     Write-Error $_
     exit 1

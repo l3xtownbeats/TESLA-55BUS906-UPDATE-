@@ -252,6 +252,14 @@ jobs:
             fi
 
             if (( MOUNTED )); then
+              echo >> "$REPORT"
+              echo "=== Android build identity properties: $BASE ===" >> "$REPORT"
+              while IFS= read -r -d '' PROP; do
+                {
+                  echo "-- $PROP --"
+                  grep -E '^(ro\.build\.fingerprint|ro\.build\.version\.release|ro\.build\.version\.sdk|ro\.product\.model|ro\.product\.device|ro\.product\.name|ro\.board\.platform|ro\.hardware|ro\.boot\.hardware)=' "$PROP" || true
+                } >> "$REPORT"
+              done < <(find "$MNT" -type f \( -name build.prop -o -name prop.default \) -print0)
               while IFS= read -r -d '' APK; do
                 PKG="$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
                 [[ -n "$PKG" ]] || continue
