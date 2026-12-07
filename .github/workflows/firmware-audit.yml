@@ -621,7 +621,7 @@ jobs:
               report += ["", f"PASS: {len(expected)} packages / {measured_total} bytes.", ""]
 
           out = work / "APK_TRIM_SIZE_CROSSCHECK.txt"
-          out.write_text("\\n".join(report) + "\\n", encoding="utf-8")
+          out.write_text("\n".join(report) + "\n", encoding="utf-8")
           print(out.read_text(encoding="utf-8"))
           PY
 
@@ -746,7 +746,7 @@ jobs:
               "Absence of a text reference is not proof of no dependency: native code, dynamic intents, system services and vendor RPC may not expose package names in text.",
               "Live tests for TV input, HDMI/CEC, Bluetooth/audio, tuner, remote, Wi-Fi, Cast, Settings, first boot and recovery are still required."
           ]
-          output.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          output.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
           # Exact byte count for every candidate app directory, including OAT/VDEX and resources.
           directory_usage = {}
@@ -761,10 +761,10 @@ jobs:
                   f.stat().st_size for f in app_dir.rglob("*") if f.is_file()
               )
           with (report / "APK_DIRECTORY_USAGE.tsv").open("w", encoding="utf-8") as f:
-              f.write("directory\\tbytes\\tMiB\\n")
+              f.write("directory\tbytes\tMiB\n")
               for directory, size in sorted(directory_usage.items(), key=lambda x: x[1], reverse=True):
-                  f.write(f"{directory}\\t{size}\\t{size / 1048576:.3f}\\n")
-              f.write(f"TOTAL\\t{sum(directory_usage.values())}\\t{sum(directory_usage.values()) / 1048576:.3f}\\n")
+                  f.write(f"{directory}\t{size}\t{size / 1048576:.3f}\n")
+              f.write(f"TOTAL\t{sum(directory_usage.values())}\t{sum(directory_usage.values()) / 1048576:.3f}\n")
 
           # Largest non-APK files and fonts often reveal additional bundled ballast.
           largest_non_apk = []
@@ -785,16 +785,16 @@ jobs:
                   if file.suffix.lower() in {".ttf", ".otf", ".ttc"}:
                       font_rows.append((size, rel))
           with (report / "LARGEST_NON_APK_FILES.tsv").open("w", encoding="utf-8") as f:
-              f.write("size_bytes\\tpath\\n")
+              f.write("size_bytes\tpath\n")
               for size, name in sorted(largest_non_apk, reverse=True)[:500]:
-                  f.write(f"{size}\\t{name}\\n")
+                  f.write(f"{size}\t{name}\n")
           with (report / "FONT_INVENTORY.tsv").open("w", encoding="utf-8") as f:
-              f.write("size_bytes\\tpath\\n")
+              f.write("size_bytes\tpath\n")
               for size, name in sorted(font_rows, reverse=True):
-                  f.write(f"{size}\\t{name}\\n")
+                  f.write(f"{size}\t{name}\n")
 
           (report / "PACKAGE_TEXT_REFERENCES.tsv").write_text(
-              "package\\tpath\\n" + "\\n".join(f"{p}\\t{f}" for p, f in sorted(set(refs))) + "\\n",
+              "package\tpath\n" + "\n".join(f"{p}\t{f}" for p, f in sorted(set(refs))) + "\n",
               encoding="utf-8"
           )
           print(output.read_text(encoding="utf-8"))
