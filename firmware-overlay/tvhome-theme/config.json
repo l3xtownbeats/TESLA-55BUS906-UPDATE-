@@ -15,5 +15,11 @@
   "live_tv_package": "com.smartdevice.livetv",
   "show_greeting": true,
   "show_inputs_pill": true,
-  "show_network_pill": true
+  "show_network_pill": true,
+  "app_glow": false,
+  "clock_glow": false,
+  "clock_wallpaper": false,
+  "dock_band": false,
+  "fade_rows": false,
+  "glass_style": "rim"
 }
