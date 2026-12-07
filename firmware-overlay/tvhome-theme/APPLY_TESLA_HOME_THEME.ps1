@@ -9,6 +9,7 @@ $CleanerPackage = "com.booster.ram.ramcleaner"
 $Provider = "content://com.gathin.tvhome.theme"
 $ConfigPath = Join-Path $PSScriptRoot "config.json"
 $CleanerApk = Join-Path $PSScriptRoot "..\RAMCleaner\RAMCleaner.apk"
+$LauncherApk = Join-Path $PSScriptRoot "..\CleanYourTV\CleanYourTV.apk"
 $RemoteConfig = "/data/local/tmp/tesla-s906-home-config.json"
 $RemoteRevision = "/data/local/tmp/tesla-s906-home-theme-revision"
 
@@ -34,8 +35,12 @@ try {
     if (@($template.dock_apps).Count -lt 1 -or $template.dock_apps[0] -ne $CleanerPackage) {
         throw "RAM Cleaner is not first in dock_apps. No changes were made."
     }
-    if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or $template.always_show_names -ne $true) {
-        throw "Theme does not match the requested six-column reference layout. No changes were made."
+    if ($template.dock_row -ne $false -or [int]$template.columns -ne 6 -or $template.always_show_names -ne $true -or
+        $template.reduced_motion -ne $true -or $template.animations -ne $true -or
+        $template.advanced_effects -ne $false -or $template.ambient_glow -ne $false -or
+        $template.wallpaper -ne $false -or $template.show_stats -ne $false -or
+        $template.live_tv_package -ne "com.smartdevice.livetv") {
+        throw "Theme does not match the requested six-column low-resource Tesla layout. No changes were made."
     }
 
     $devices = @(& adb devices 2>&1 | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device$' })
@@ -62,7 +67,15 @@ try {
 
     $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
     if (-not (($packagePath -join [Environment]::NewLine) -match "package:")) {
-        throw "$Package is not installed. This script will not replace or install another launcher."
+        if (-not (Test-Path -LiteralPath $LauncherApk)) {
+            throw "$Package is not installed and CleanYourTV.apk is missing. Build the official launcher from https://github.com/Gathin23/cleanyourtv or include the verified upstream APK in this provisioning ZIP."
+        }
+        Write-Host "CleanYourTV is absent. Installing the official upstream build as a normal user app."
+        Invoke-Adb -AdbArgs @("install", "-r", $LauncherApk) | Out-Host
+        $packagePath = Invoke-Adb -AdbArgs @("shell", "pm path $Package")
+        if (-not (($packagePath -join [Environment]::NewLine) -match "package:/data/app/")) {
+            throw "CleanYourTV did not install as a normal /data/app package. No stock launcher was disabled."
+        }
     }
 
     $packageDump = (Invoke-Adb -AdbArgs @("shell", "dumpsys package $Package")) -join [Environment]::NewLine
@@ -155,6 +168,16 @@ try {
     $theme["fill_dock"] = $true
     $theme["columns"] = 6
     $theme["always_show_names"] = $true
+    $theme["reduced_motion"] = $true
+    $theme["animations"] = $true
+    $theme["advanced_effects"] = $false
+    $theme["ambient_glow"] = $false
+    $theme["wallpaper"] = $false
+    $theme["show_stats"] = $false
+    $theme["live_tv_package"] = "com.smartdevice.livetv"
+    $theme["show_greeting"] = $true
+    $theme["show_inputs_pill"] = $true
+    $theme["show_network_pill"] = $true
 
     $json = $theme | ConvertTo-Json -Depth 50
     $localConfig = Join-Path $env:TEMP "tesla-s906-home-config-$stamp.json"
@@ -172,18 +195,29 @@ try {
         $readBack = Invoke-Adb -AdbArgs @("shell", "content read --uri $Provider/config.json")
         $verified = ($readBack -join [Environment]::NewLine) | ConvertFrom-Json
         if ($verified.dock_apps[0] -ne $CleanerPackage -or $verified.columns -ne 6 -or
-            $verified.dock_row -ne $false -or $verified.always_show_names -ne $true) {
-            throw "Theme write completed, but read-back validation failed."
+            $verified.dock_row -ne $false -or $verified.always_show_names -ne $true -or
+            $verified.reduced_motion -ne $true -or $verified.animations -ne $true -or
+            $verified.advanced_effects -ne $false -or $verified.ambient_glow -ne $false -or
+            $verified.wallpaper -ne $false -or $verified.show_stats -ne $false -or
+            $verified.live_tv_package -ne "com.smartdevice.livetv") {
+            throw "Theme write completed, but low-resource layout read-back validation failed."
         }
     } finally {
         Invoke-Adb -AdbArgs @("shell", "rm -f $RemoteConfig $RemoteRevision") | Out-Null
         Remove-Item -LiteralPath $localConfig, $localRevision -Force -ErrorAction SilentlyContinue
     }
 
-    # Android 10 PackageManagerShellCommand supports setting the HOME role holder.
-    Invoke-Adb -AdbArgs @("shell", "cmd package set-home-activity --user $user $Package") | Out-Null
+    # Start and verify the actual HOME Activity before assigning it. The upstream installer
+    # owns the full stock-launcher handover/Home guard; this theme provisioner never disables it.
+    $start = Invoke-Adb -AdbArgs @("shell", "am start -W -n $Package/.MainActivity")
+    $startText = $start -join [Environment]::NewLine
+    if ($startText -notmatch "Status:\s*ok" -or $startText -match "(?im)^Error") {
+        throw "CleanYourTV HOME Activity did not start successfully: $startText"
+    }
+
+    Invoke-Adb -AdbArgs @("shell", "cmd package set-home-activity --user $user $Package/.MainActivity") | Out-Null
     $home = Invoke-Adb -AdbArgs @("shell", "cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.HOME")
-    if (($home -join [Environment]::NewLine) -notmatch [regex]::Escape($Package)) {
+    if (($home -join [Environment]::NewLine) -notmatch [regex]::Escape("$Package/")) {
         throw "Theme is saved, but CleanYourTV did not become the resolved default HOME: $($home -join ' ')"
     }
 
@@ -191,7 +225,8 @@ try {
     Write-Host "Verified default HOME: $Package"
     Write-Host "Expected first tile: Очистка памяти (row 1, column 1)."
     Write-Host "Grid: six columns, visible app labels, one plain grid."
-    Write-Host "No launcher APK was replaced; Google TV Launcher remains available as fallback."
+    Write-Host "CleanYourTV is the selected HOME. This theme provisioner does not disable the stock launcher; use the official upstream Home-guard installer for guarded handover and rollback."
+    Write-Host "Low-resource theme: reduced motion, no wallpaper, no ambient glow, no live stats, no advanced effects."
     Write-Warning "The theme signature update can reset selected CleanYourTV preferences. The prior external config.json was backed up; private launcher preferences are not backed up by this script."
     Write-Warning "Changing dock_apps invalidates CleanYourTV's old manual tile order. RAM Cleaner is first; other apps follow launcher sorting."
     Write-Host "The launcher was not force-stopped, preserving its running remote-control helper services."
