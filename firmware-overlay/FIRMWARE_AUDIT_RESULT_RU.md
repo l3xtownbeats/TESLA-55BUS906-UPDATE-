@@ -21,6 +21,16 @@
 - Logical `vendor`: 364,584 sectors; распакованный `vendor.img`: 186,667,008 байт.
 - `lpunpack` завершился успешно; APK inventory получен для доступных system/vendor файловых систем.
 
+## Цепочка проверки подписи и восстановления
+
+Read-only проверка `BOOT_SECURITY_AUDIT.txt` подтвердила:
+- В образе присутствуют отдельные `MBOOT` и `MBOOTBAK`; MBOOT содержит secure-boot функции и строки `SecureBootCmd`, `do_verify_sha256`, `do_rsa`, `GetSignature`, `validate_vbmeta_public_key`, чтение/запись rollback index и RSA/SHA verification.
+- `vbmeta.bin` имеет AVB0 header и алгоритм `SHA256_RSA4096`; fingerprint встроенного публичного ключа SHA-1: `2597c218aae470a130f61162feaae70afd97f011`.
+- `avbtool` смог проверить подпись структуры vbmeta встроенным ключом, но проверка descriptors завершилась ошибкой; это **не подтверждает OEM trust** и не предоставляет private signing key.
+- MStar update script содержит операции чтения/создания/записи `tvcertificate` и `tvconfig`; TV configuration включает board/model, PQ/AQ, EDID, TCON, panel gamma, Dolby/DTS и другие заводские параметры.
+
+Следствие: нельзя перепаковывать и публиковать изменённый system/vendor/super как готовый UPDATE без подтверждённого OEM signing path, private key/доверенного verifier и испытанного recovery. Никакого Secure Boot/AVB bypass не применять.
+
 ## Предварительный аудит занятого места в system
 
 Повторный read-only CI run `47885858264` подтвердил:
