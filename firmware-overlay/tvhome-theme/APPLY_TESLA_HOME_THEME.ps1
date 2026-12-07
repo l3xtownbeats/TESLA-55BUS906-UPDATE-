@@ -39,6 +39,9 @@ try {
         $template.reduced_motion -ne $true -or $template.animations -ne $true -or
         $template.advanced_effects -ne $false -or $template.ambient_glow -ne $false -or
         $template.wallpaper -ne $false -or $template.show_stats -ne $false -or
+        $template.app_glow -ne $false -or $template.clock_glow -ne $false -or
+        $template.clock_wallpaper -ne $false -or $template.dock_band -ne $false -or
+        $template.fade_rows -ne $false -or $template.glass_style -ne "rim" -or
         $template.live_tv_package -ne "com.smartdevice.livetv") {
         throw "Theme does not match the requested six-column low-resource Tesla layout. No changes were made."
     }
@@ -178,6 +181,12 @@ try {
     $theme["show_greeting"] = $true
     $theme["show_inputs_pill"] = $true
     $theme["show_network_pill"] = $true
+    $theme["app_glow"] = $false
+    $theme["clock_glow"] = $false
+    $theme["clock_wallpaper"] = $false
+    $theme["dock_band"] = $false
+    $theme["fade_rows"] = $false
+    $theme["glass_style"] = "rim"
 
     $json = $theme | ConvertTo-Json -Depth 50
     $localConfig = Join-Path $env:TEMP "tesla-s906-home-config-$stamp.json"
@@ -199,6 +208,9 @@ try {
             $verified.reduced_motion -ne $true -or $verified.animations -ne $true -or
             $verified.advanced_effects -ne $false -or $verified.ambient_glow -ne $false -or
             $verified.wallpaper -ne $false -or $verified.show_stats -ne $false -or
+            $verified.app_glow -ne $false -or $verified.clock_glow -ne $false -or
+            $verified.clock_wallpaper -ne $false -or $verified.dock_band -ne $false -or
+            $verified.fade_rows -ne $false -or $verified.glass_style -ne "rim" -or
             $verified.live_tv_package -ne "com.smartdevice.livetv") {
             throw "Theme write completed, but low-resource layout read-back validation failed."
         }
