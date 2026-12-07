@@ -32,12 +32,97 @@ jobs:
           WORK="$RUNNER_TEMP/tesla-fw"
           mkdir -p "$WORK/extracted" "$WORK/report"
 
-          # The repository stores volume 022 under its short alias.
-          test -f part022.rar
-          cp part022.rar "${BASE}.part022.rar"
+          # Some volumes are stored under short aliases (partNNN.rar).
+          # Normalize all aliases; never overwrite a canonical volume already present.
+          alias_map=""
+          for n in $(seq -f "%03g" 1 37); do
+            f="${BASE}.part${n}.rar"
+            alias="part${n}.rar"
+            if [[ ! -s "$f" && -s "$alias" ]]; then
+              cp "$alias" "$f"
+              alias_map="${alias_map}${alias} -> ${f}"
+          {
+            echo "=== TESLA S906 firmware source archive ==="
+            echo "Repository: l3xtownbeats/TESLA-55BUS906-UPDATE-"
+            echo "Expected volumes: 001..037"
+            echo "Short-alias mappings:"
+            printf '%b' "${alias_map}"
+            echo
+            echo "=== Per-volume SHA-256 ==="
+          } > "$WORK/report/FIRMWARE_AUDIT.txt"
 
           for n in $(seq -f "%03g" 1 37); do
             f="${BASE}.part${n}.rar"
+            stat -c '%n %s bytes' "$f" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+            sha256sum "$f" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          done
+
+          echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          echo "=== Multipart archive integrity test ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          7zz t "${BASE}.part001.rar" 2>&1 | tee "$WORK/report/7z-test.log"
+          cat "$WORK/report/7z-test.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          echo "=== Extraction ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          7zz x "${BASE}.part001.rar" -o"$WORK/extracted" -y 2>&1 | tee "$WORK/report/7z-extract.log"
+          cat "$WORK/report/7z-extract.log" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          echo >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          echo "=== Extracted files ===" >> "$WORK/report/FIRMWARE_AUDIT.txt"
+          find "$WORK/extracted" -type f -printf '%p %s bytes\n' | sort | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+
+          mapfile -t bins < <(find "$WORK/extracted" -type f \( -iname 'MstarUpgrade.bin' -o -iname '*.bin' \) -size +1M | sort)
+          if [[ "${#bins[@]}" -eq 0 ]]; then
+            echo "No large BIN payload found after extraction." | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+            exit 3
+          fi
+
+          for f in "${bins[@]}"; do
+            {
+              echo
+              echo "=== BIN payload: $f ==="
+              stat -c '%s bytes' "$f"
+              sha256sum "$f"
+              file "$f"
+              echo "-- First 512 bytes --"
+              xxd -g1 -l 512 "$f"
+              echo "-- Identity/version strings --"
+              strings -a -n 8 "$f" | grep -Ei 'TESLA|SW4H|9K53G|55G7A|MT9602|QTG3\.200617|A\.10\.0\.0|MstarUpgrade|MBOOT|tvcert|tvconfig' | head -n 250 || true
+            } | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
+          done
+
+          echo "$WORK" > "$RUNNER_TEMP/tesla-fw-workdir.txt"
+
+      - name: Build and run read-only firmware container extractor
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          WORK="$(cat "$RUNNER_TEMP/tesla-fw-workdir.txt")"
+          BIN="$(find "$WORK/extracted" -type f \( -iname 'MstarUpgrade.bin' -o -iname '*.bin' \) -size +1M | sort | head -n 1)"
+          git clone --depth 1 https://github.com/theubusu/unixtract.git "$RUNNER_TEMP/unixtract"
+          cargo build --release --manifest-path "$RUNNER_TEMP/unixtract/Cargo.toml"
+          mkdir -p "$WORK/unixtract"
+          "$RUNNER_TEMP/unixtract/target/release/unixtract" -o dump_dec_hdrs "$BIN" "$WORK/unixtract" 2>&1 | tee "$WORK/report/unixtract.log"
+          {
+            echo
+            echo "=== unixtract result ==="
+            cat "$WORK/report/unixtract.log"
+            echo
+            echo "=== Extractor output files ==="
+            find "$WORK/unixtract" -type f -printf '%p %s bytes\n' | sort
+          } >> "$WORK/report/FIRMWARE_AUDIT.txt"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-firmware-audit
+          path: ${{ runner.temp }}/tesla-fw/report/
+          if-no-files-found: warn
+          retention-days: 14
+\\n'
+            fi
             if [[ ! -s "$f" ]]; then
               echo "MISSING_VOLUME=$f" | tee -a "$WORK/report/FIRMWARE_AUDIT.txt"
               exit 2
@@ -121,5 +206,70 @@ jobs:
         with:
           name: TESLA-S906-firmware-audit
           path: ${{ runner.temp }}/tesla-fw/report/
+          if-no-files-found: warn
+          retention-days: 14
+
+  validate-ram-cleaner-overlay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout staged overlay
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Android build tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+
+      - name: Verify RAM Cleaner APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="firmware-overlay/system/app/RAMCleaner/RAMCleaner.apk"
+          REPORT="$RUNNER_TEMP/RAM_CLEANER_APK_AUDIT.txt"
+          test -s "$APK"
+          {
+            echo "=== RAM Cleaner APK audit ==="
+            echo "Path: $APK"
+            stat -c '%s bytes' "$APK"
+            sha256sum "$APK"
+            echo
+            echo "=== ZIP integrity ==="
+            unzip -t "$APK"
+            echo
+            echo "=== Android package metadata ==="
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
+            echo
+            echo "=== Declared permissions ==="
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK"
+            echo
+            echo "=== APK signature verification ==="
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          } | tee "$REPORT"
+
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          grep -Fq "package: name='com.booster.ram.ramcleaner'" <<< "$BADGING" || {
+            echo "ERROR: APK package name does not match the retained TV package." >&2
+            exit 10
+          }
+
+          MIN_SDK="$(sed -n "s/.*sdkVersion:'\\([0-9][0-9]*\\)'.*/\\1/p" <<< "$BADGING" | head -n 1)"
+          test -n "$MIN_SDK" || {
+            echo "ERROR: Could not read APK minSdkVersion." >&2
+            exit 11
+          }
+          if (( MIN_SDK > 29 )); then
+            echo "ERROR: APK minSdkVersion=$MIN_SDK is newer than TV Android API 29." >&2
+            exit 12
+          fi
+
+      - name: Upload APK audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-RAM-Cleaner-APK-audit
+          path: ${{ runner.temp }}/RAM_CLEANER_APK_AUDIT.txt
           if-no-files-found: warn
           retention-days: 14
