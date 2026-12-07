@@ -6,3 +6,5 @@ Requested read-only INFO remote-key and full TV Settings audit on current S906 f
 2026-12-07: CI checkout optimized to avoid downloading firmware parts for text-only policy/yaml tests.
 
 2026-12-07: tolerate resource-only APK metadata failures while retaining size/hash/path; capture APK label and version metadata.
+
+2026-12-07: keep directory-usage traversal fail-soft under pipefail and enumerate per-app directories.
