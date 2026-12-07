@@ -116,7 +116,8 @@
       "packages": {
         "com.facebook.katana": {
           "size_bytes": 2529178,
-          "path": "system/app/FacebookWatch/FacebookWatch.apk"
+          "path": "system/app/FacebookWatch/FacebookWatch.apk",
+          "sha256": "d98a20e631b96c4d7230f756ebd70e46efa92df2720bd230f0d9880538f39663"
         },
         "com.amazon.amazonvideo.livingroom": {
           "size_bytes": 76735768,
@@ -144,7 +145,8 @@
         },
         "com.smartdevice.recommendation": {
           "size_bytes": 7425566,
-          "path": "system/app/DailyPlay/DailyPlay.apk"
+          "path": "system/app/DailyPlay/DailyPlay.apk",
+          "sha256": "f050c0b452fcbe407c97a31a3911948c2c892f191e5157d21971f95cb1b06637"
         },
         "com.qjy.browser": {
           "size_bytes": 63217109,
@@ -188,11 +190,13 @@
         },
         "fusion.android.tv.demo": {
           "size_bytes": 7167222,
-          "path": "system/product/priv-app/RetailDisplay/RetailDisplay.apk"
+          "path": "system/product/priv-app/RetailDisplay/RetailDisplay.apk",
+          "sha256": "aac41f630fce63c1938e5be3b55d5c28b81b50c878198bc99d19d39efb74ec58"
         },
         "com.smartdevice.acr.recommendation": {
           "size_bytes": 1316958,
-          "path": "system/app/AcrRecommendation/AcrRecommendation.apk"
+          "path": "system/app/AcrRecommendation/AcrRecommendation.apk",
+          "sha256": "e408730b846f2f801ecf7c34249581bc5619f13ac31605fcbcaf66e44c26b9ce"
         },
         "com.smartdevice.duplebluetooth": {
           "size_bytes": 3248075,
