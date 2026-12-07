@@ -11,6 +11,7 @@ on:
       - 'firmware-overlay/trim-safe-package-ids.txt'
       - 'firmware-overlay/apk-cleanup-manifest.json'
       - 'firmware-overlay/FUNCTIONALITY_PRESERVATION_MATRIX_RU.md'
+      - 'firmware-overlay/TRIM_STAGING_README_RU.md'
       - 'firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md'
       - '.github/workflows/tesla-feature-preserving-trim.yml'
   workflow_dispatch:
