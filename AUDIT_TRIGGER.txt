@@ -2,3 +2,5 @@ Read-only firmware audit workflow trigger. Source firmware volumes remain unchan
 Requested read-only INFO remote-key and full TV Settings audit on current S906 factory image.
 
 2026-12-07: rerun read-only content inventory after fixing filesystem extraction; no firmware payload modified.
+
+2026-12-07: CI checkout optimized to avoid downloading firmware parts for text-only policy/yaml tests.
