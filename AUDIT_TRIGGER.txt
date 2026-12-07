@@ -1,0 +1,1 @@
+Read-only firmware audit workflow trigger. Source firmware volumes remain unchanged.
