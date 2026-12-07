@@ -46,11 +46,13 @@ GitHub Actions в этой ветке собирает release APK непоср�
 - dock_apps: com.booster.ram.ramcleaner первой записью;
 - dock_row=false, fill_dock=true, columns=6, always_show_names=true;
 - reduced_motion=true, animations=true, advanced_effects=false;
-- ambient_glow=false, wallpaper=false, show_stats=false;
+- ambient_glow=false, app_glow=false, clock_glow=false;
+- wallpaper=false, clock_wallpaper=false, show_stats=false;
+- dock_band=false, fade_rows=false, glass_style=rim;
 - live_tv_package=com.smartdevice.livetv;
 - приветствие, Inputs и network pills остаются включёнными.
 
-reduced_motion=true — это короткая, спокойная навигационная анимация upstream (до 90 мс / пять кадров), а не полное выключение любого движения. Базовые animations=true оставлены включёнными, advanced_effects=false выключает tile lift/zoom и сложные эффекты. Wallpaper, ambient glow и live stats выключены для уменьшения постоянной графической нагрузки и лишних обновлений. Кнопки Inputs/Wi-Fi/Settings и часы остаются.
+reduced_motion=true — это короткая, спокойная навигационная анимация upstream (до 90 мс / пять кадров), а не полное выключение любого движения. Базовые animations=true оставлены включёнными, advanced_effects=false выключает tile lift/zoom и сложные эффекты. Wallpaper, ambient/app/clock glow, Dock band, fade_rows и live stats выключены; glass_style=rim оставляет только тонкий контур фокуса. Кнопки Inputs/Wi-Fi/Settings и часы остаются.
 
 ## Установка и применение
 
