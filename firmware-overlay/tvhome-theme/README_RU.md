@@ -1,50 +1,45 @@
-# TESLA S906 — RAM Cleaner первой плиткой
+# TESLA S906 — CleanYourTV HOME + RAM Cleaner первая плитка
 
-Цель — повторить эталон `Screenshot_2026-11-28_222216.png`: «Очистка памяти» первой плиткой в верхнем левом углу, шесть колонок, подписи под плитками, общая сетка без отдельного Dock.
+## Целевая загрузка
 
-## Что делает сценарий
+TESLA logo → штатная заставка Android TV → **CleanYourTV (com.gathin.tvhome) как основной HOME**. Родной Android TV Home не должен появляться после заставки. Не изменять TESLA boot logo или Android TV boot animation.
 
-`APPLY_TESLA_HOME_THEME.ps1`:
-- проверяет ADB и установленный `com.gathin.tvhome` с ThemeProvider;
-- при первом запуске устанавливает RAM Cleaner как обычное приложение в `/data/app`, записывает persistent marker; после ручного удаления не восстанавливает приложение при повторном запуске; системную копию `/system`/`product`/`vendor` отвергает;
-- сохраняет существующий внешний `config.json` в `backup` и объединяет прежние keys и приложения с требуемой раскладкой;
-- пишет конфигурацию и theme revision через ThemeProvider, читает её обратно и проверяет;
-- назначает CleanYourTV домашним экраном Android и проверяет разрешение HOME intent;
-- не заменяет APK лаунчера и не force-stop'ит его, чтобы не оборвать вспомогательные службы пульта.
+## Состав provisioning ZIP
 
-## Запуск
+- CleanYourTV/CleanYourTV.apk — release, собранный GitHub Actions из официального upstream Gathin23/cleanyourtv. Package com.gathin.tvhome, HOME Activity com.gathin.tvhome/.MainActivity, upstream source v3.6, minSdk 26.
+- RAMCleaner/RAMCleaner.apk — точный RAM Cleaner MOD v2.0 из RAM-Cleaner-7, package com.booster.ram.ramcleaner; обычное пользовательское приложение.
+- tvhome-theme/config.json — шесть колонок, подписи видны, RAM Cleaner первой плиткой, низкая анимационная/графическая нагрузка.
+- APPLY_TESLA_HOME_THEME.ps1 — установка отсутствующих user apps, backup предыдущего theme JSON, применение темы и HOME read-back проверки.
 
-1. Включить ADB debugging на телевизоре.
-2. Подключить USB или выполнить `adb connect TV_IP:5555`.
-3. Установить Android SDK Platform-Tools и добавить `adb` в PATH.
-4. Запустить `APPLY_TESLA_HOME_THEME.cmd` или:
-   `powershell -ExecutionPolicy Bypass -File .\APPLY_TESLA_HOME_THEME.ps1`
-5. Если подключено несколько устройств, передать `-Serial DEVICE_ID`. Для перезагрузки после настройки добавить `-Reboot`.
+## Низкоресурсная тема
 
-## Важные ограничения
+- reduced_motion=true, animations=true: upstream ограничивает перемещение фокуса 90 мс / пятью кадрами, убирает bounce/entrance и ненужное затухание; это сохраняет плавную навигацию без тяжёлых эффектов.
+- advanced_effects=false: выключает tile lift/zoom и сложные эффекты.
+- wallpaper=false, ambient_glow=false: нет фоновых изображений, ротации обоев и glow layers.
+- show_stats=false: нет постоянного обновления строки CPU/RAM/storage на HOME.
+- dock_row=false, columns=6, always_show_names=true: единая сетка по эталонному экрану.
+- Inputs использует com.smartdevice.livetv; системные TV input/HDMI компоненты сохраняются.
 
-- Factory system/vendor image содержит `com.google.android.tvlauncher`, но не содержит `com.gathin.tvhome`. CleanYourTV из снимка установлен отдельно; на чистой прошивке его наличие не гарантировано. При отсутствии пакета сценарий прекращает работу, не подменяя Google TV Launcher.
-- Смена theme signature может сбросить часть закрытых пользовательских настроек CleanYourTV. Старый внешний JSON резервируется; приватные SharedPreferences не резервируются.
-- Смена `dock_apps` может сбросить старый ручной порядок `order.txt`. RAM Cleaner будет первым, порядок остальных плиток после этого определяет лаунчер.
-- Реальный тест на устройстве ещё не выполнен. Успешная запись и read-back не заменяют визуальную проверку.
+## Порядок применения
 
-## Тема
+1. Для безопасного stock-launcher handover выполнить официальный upstream launcher/build-and-install.ps1 (Windows) / launcher/build-and-install.sh (Linux) из CleanYourTV. Он проверяет запуск, HOME resolver, известный stock launcher и rollback. Не использовать самодельное массовое отключение.
+2. Запустить APPLY_TESLA_HOME_THEME.ps1. Он проверяет/ставит CleanYourTV только если пакета нет, не перезаписывает существующий APK, seed'ит RAM Cleaner как /data/app лишь при первом запуске, затем применяет theme и проверяет HOME.
+3. Перезагрузить телевизор и увидеть последовательность TESLA → Android TV → CleanYourTV. Визуально проверить первую плитку RAM Cleaner и все TV/remote сценарии.
 
-```json
-{
-  "dock_apps": ["com.booster.ram.ramcleaner"],
-  "dock_row": false,
-  "fill_dock": true,
-  "columns": 6,
-  "always_show_names": true
-}
-```
+Скрипт темы не отключает Google TV Launcher сам: это делает upstream Home-guard installer после проверки. Stock launcher не удалять физически; сохранить безопасный путь восстановления.
 
+## RAM Cleaner MOD v2.0
 
-## Удаление RAM Cleaner
+- Первая плитка верхнего левого угла; не Home app и не boot auto-start.
+- Установка только в /data/app, не в system/app, system/priv-app или product/app.
+- Не добавлять privileged permission allowlist для REAL_GET_TASKS; не менять подпись и не выдавать root/accessibility/device-admin.
+- Если пользователь удалит приложение вручную, marker не позволит provisioning script установить его снова без очистки внешних данных CleanYourTV.
 
-После установки его можно полностью удалить в Android Settings → Apps → RAM Cleaner → Uninstall. Provisioner хранит marker первичной установки во внешнем каталоге CleanYourTV; после ручного удаления повторный запуск не восстанавливает приложение. Если приложения нет, CleanYourTV пропускает pinned favorite без пустой или неработающей плитки.
+## Запуск PowerShell
 
-## Анимации 0.5×
+    powershell -ExecutionPolicy Bypass -File .\APPLY_TESLA_HOME_THEME.ps1
+    powershell -ExecutionPolicy Bypass -File .\APPLY_TESLA_HOME_THEME.ps1 -Reboot
 
-Однократно запусти `APPLY_TESLA_S906_LITE_DEFAULTS.ps1` из provisioning ZIP. Он задаёт и проверяет `window_animation_scale`, `transition_animation_scale`, `animator_duration_scale` = `0.5`. Значения не навязываются при каждом старте и остаются редактируемыми в Developer options.
+## Статус
+
+GitHub Actions builds and checks the official CleanYourTV APK and creates the provisioning ZIP. Runtime installation, Home takeover, TV functionality and resource measurements on the physical TESLA S906 still need to pass. Provisioning ZIP is not a flashable system image.
