@@ -138,6 +138,29 @@
 - Stock Google TV Launcher до успешного CleanYourTV HOME handover, cold boot и rollback.
 - RAM Cleaner не включать в образ, system/app или ZIP; только пользовательская самостоятельная установка.
 
+## Физический footprint каталогов приложений
+
+В `PARTITION_CONTENT_INVENTORY.txt` также сохранён `du -x -h -d 4` для реального распакованного system-раздела. Для 42 из 43 кандидатных package directories есть строка размера каталога; сумма округлённых значений составляет примерно **674.66 MiB**. Этот показатель включает находящиеся рядом `oat`/compiled artifacts и другие файлы package directory, поэтому он выше суммы самих APK (**605.27 MiB**). Каталог `PAI` для `android.autoinstalls.config.SW` в top-200 списке отдельно не попал; сам APK — 12,638 bytes.
+
+Крупнейшие каталоги по этому read-only `du`-снимку:
+
+| Каталог | Directory usage |
+|---|---:|
+| `system/app/SwaiotHome` | 112 MiB |
+| `system/app/Netflix` | 79 MiB |
+| `system/app/PrimeVideo` | 74 MiB |
+| `system/app/QJYBrowser` | 61 MiB |
+| `system/app/EPOP` | 46 MiB |
+| `system/product/app/YouTubeLeanback` | 46 MiB |
+| `system/product/priv-app/Katniss` | 45 MiB |
+| `system/product/app/GoogleTTS` | 33 MiB |
+| `system/product/app/talkback` | 30 MiB |
+| `system/product/app/VideosPano` | 26 MiB |
+| `system/app/TVWorkWithAlexa` | 20 MiB |
+| `system/product/app/PlayGamesPano` | 17 MiB |
+
+Значение ~674.7 MiB — округлённая оценка размера каталогов, не контрольная сумма и не точное число удаляемых блоков ext4. Для release-сборки нужен повторный byte-exact `du -B1`/file listing до и после trim, затем `e2fsck`, shrink/repack и измерение реально полученного MStar BIN/RAR.
+
 ## Почему это ещё не готовый UPDATE
 
 1. Удаление APK из ext4 само по себе **не уменьшает размер выделенного system logical partition**. После удаления потребуется корректная пересборка ext4, Android `super` metadata/extents и MStar container с повторной проверкой offsets и размеров.
