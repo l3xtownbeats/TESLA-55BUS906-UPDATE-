@@ -111,8 +111,10 @@ def contains_any_in_archive(path: Path, needles: list[bytes]) -> list[bytes]:
                 continue
             try:
                 data = archive.read(entry)
-            except Exception:
-                continue
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Cannot inspect archive member {entry.filename} in {path}: {exc}"
+                ) from exc
             for needle in needles:
                 slash_form = needle.replace(b".", b"/")
                 if needle in data or slash_form in data:
@@ -465,7 +467,9 @@ def main() -> int:
         try:
             if path.stat().st_size > 512 * 1024 * 1024:
                 continue
-            if path.suffix.lower() in {".apk", ".jar", ".zip"} and zipfile.is_zipfile(path):
+            if path.suffix.lower() in {".apk", ".jar", ".zip"}:
+                if not zipfile.is_zipfile(path):
+                    raise RuntimeError(f"Expected a readable ZIP/APK/JAR archive: {path}")
                 hits = contains_any_in_archive(path, needles)
             else:
                 hits = contains_any(path, needles)
