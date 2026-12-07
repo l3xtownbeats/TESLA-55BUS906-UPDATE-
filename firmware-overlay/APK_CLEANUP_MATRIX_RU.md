@@ -1,4 +1,4 @@
-> **ВАЖНО — актуальное ограничение от 2026-12-08:** прежний широкий список кандидатов в этом историческом аудите не является разрешением на физическое удаление. Владелец явно утвердил только три пакета для дальнейшей проверки: `com.netflix.ninja`, `com.amazon.amazonvideo.livingroom`, `com.google.android.youtube.tv`. Даже они не удаляются, пока есть неразрешённые прямые ссылки или нет функциональных испытаний на телевизоре. Netflix Observer, Netflix Launch Service, OEM-плееры, Cast/iCasting, Bluetooth Audio, Katniss, Voice Search, TTS, TalkBack и все остальные пакеты остаются в образе/на проверке. Единственный актуальный allowlist — `trim-safe-package-ids.txt`. Текущий workflow — только read-only dependency audit; он ничего не удаляет и не создаёт system image.
+> **ВАЖНО — актуальное ограничение от 2026-12-08:** прежний широкий список кандидатов в этом историческом аудите не является разрешением на физическое удаление. Три пакета ниже используются только как область read-only проверки, поскольку владелец сообщил, что они уже удалены с работающего телевизора: `com.netflix.ninja`, `com.amazon.amazonvideo.livingroom`, `com.google.android.youtube.tv`. Даже они не удаляются, пока есть неразрешённые прямые ссылки или нет функциональных испытаний на телевизоре. Netflix Observer, Netflix Launch Service, OEM-плееры, Cast/iCasting, Bluetooth Audio, Katniss, Voice Search, TTS, TalkBack и все остальные пакеты остаются в образе/на проверке. `trim-safe-package-ids.txt` — только список области аудита, а не allowlist удаления. Текущий workflow — только read-only dependency audit; он ничего не удаляет и не создаёт system image.
 
 > **АКТУАЛЬНОЕ РЕШЕНИЕ ВЛАДЕЛЬЦА (2026-12-08):** физическое удаление APK из firmware image приостановлено. Все APK, каталоги, OAT/VDEX, overlays и permission XML сохраняются. Применяется только обратимая ADB-политика из `app-disable-policy.json`: 7 пакетов отключаются поэтапно после проверок, `com.android.localtransport` и `com.android.sharedstoragebackup` остаются включёнными. Таблицы ниже — исторический аудит кандидатов, НЕ разрешение на удаление и НЕ входной список для сборки. Старый destructive trim workflow отключён.
 
@@ -7,8 +7,8 @@
 Дата аудита исходного пакета: 2026-12-07  
 Исходный MStar BIN SHA-256: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd`  
 Источник Package ID/path: артефакт `TESLA-S906-firmware-audit`, workflow run #21, ветка `lite-firmware-audit`.  
-Статус: **матрица очистки и контрольный allowlist; это ещё не изменённый и не подписанный firmware image.**
-Машиночитаемый список кандидатов на удаление: `firmware-overlay/apk-cleanup-manifest.json`. Утверждённая обратимая схема отключения 9 компонентов: `firmware-overlay/app-disable-policy.json`.
+Статус: **историческая матрица кандидатов и read-only review scope; это не разрешение на удаление и не изменённый/подписанный firmware image.**
+Машиночитаемый read-only список области проверки: `firmware-overlay/apk-cleanup-manifest.json`. Утверждённая обратимая схема отключения 9 компонентов: `firmware-overlay/app-disable-policy.json`.
 
 ## Правило
 
