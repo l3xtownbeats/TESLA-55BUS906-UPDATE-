@@ -172,10 +172,10 @@ jobs:
           MOUNT="$WORK/mount"
           sudo mount -t ext4 -o loop,ro,noload "$SYSTEM" "$MOUNT"
           trap 'sudo umount "$MOUNT" 2>/dev/null || true' EXIT
-          python3 firmware-overlay/tools/stage_trimmed_system.py \\
-            --mount "$MOUNT" \\
-            --manifest firmware-overlay/apk-cleanup-manifest.json \\
-            --safe-list firmware-overlay/trim-safe-package-ids.txt \\
+          python3 firmware-overlay/tools/stage_trimmed_system.py \
+            --mount "$MOUNT" \
+            --manifest firmware-overlay/apk-cleanup-manifest.json \
+            --safe-list firmware-overlay/trim-safe-package-ids.txt \
             --report-dir "$WORK/report/trim"
           sudo umount "$MOUNT"
           trap - EXIT
@@ -199,12 +199,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          zip -qr TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip \\
-            trim-reports \\
-            firmware-overlay/APK_CLEANUP_MATRIX_RU.md \\
-            firmware-overlay/TRIM_STAGING_README_RU.md \\
-            firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md \\
-            firmware-overlay/INSTALLATION_MODES_RU.md \\
+          zip -qr TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip \
+            trim-reports \
+            firmware-overlay/APK_CLEANUP_MATRIX_RU.md \
+            firmware-overlay/TRIM_STAGING_README_RU.md \
+            firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md \
+            firmware-overlay/INSTALLATION_MODES_RU.md \
             firmware-overlay/install-mode-policy.json
           unzip -t TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip
           sha256sum TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip > SHA256SUMS.txt
