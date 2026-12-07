@@ -21,6 +21,19 @@
 - Logical `vendor`: 364,584 sectors; распакованный `vendor.img`: 186,667,008 байт.
 - `lpunpack` завершился успешно; APK inventory получен для доступных system/vendor файловых систем.
 
+## Предварительный аудит занятого места в system
+
+Повторный read-only CI run `47885858264` подтвердил:
+- `system.img`: 1,766,825,984 bytes; filesystem определяется как Linux ext2/ext4-compatible; SHA-256 `79065fb71d028000c6b7c7317e130d683ab7d9975445448e5caa4ee370e8fae5`.
+- `e2fsck -fn` завершился без ошибок: 2,885/2,912 inodes; 423,236/424,528 blocks занято; свободно 1,292 blocks = 5,292,032 bytes (~5.05 MiB, 0.30%).
+- Крупнейшие каталоги по read-only `du`: `system/product` 671 MiB; `system/app` 447 MiB; `system/lib` 141 MiB; `system/framework` 127 MiB; `system/apex` 85 MiB; `system/fonts` 73 MiB; `system/priv-app` 73 MiB.
+
+Таким образом, система почти полностью занимает доступные блоки своего read-only раздела. Большой вклад дают не только APK, но и framework, библиотеки, fonts, APEX и ресурсы. Удалять нужно только подтверждённые ненужные приложения и их собственные каталоги; не затрагивать shared libraries, codecs, Google Play dependencies и OEM TV stack.
+
+Исторический полный package inventory run #21 содержит 104 обычных APK + 9 resource overlay APK; 112 уникальных Package ID с двумя вариантами `com.mediatek.wwtv.setupwizard`. Тот inventory подтверждает имена и paths, но не размеры файлов. Run #28 корректно смонтировал system и получил directory usage, однако inventory step остановился на некорректном/resource-only APK при `aapt dump badging`; это не было скрыто как PASS. Workflow run #30 содержит исправление: ошибка badging больше не прерывает проход, размер/hash/path сохраняются даже для APK, у которых не читается label/package. Отдельные размеры и суммарная экономия будут зафиксированы после успешного run #30.
+
+Матрица целевых удалений и protected keep-list: `firmware-overlay/APK_CLEANUP_MATRIX_RU.md`.
+
 ## Заводской HOME и TV stack
 
 Обнаружены:
