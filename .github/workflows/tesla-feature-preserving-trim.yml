@@ -199,7 +199,7 @@ jobs:
           zip -qr TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip \
             system.trimmed.UNSIGNED_STAGING_ONLY_DO_NOT_FLASH.img trim-reports \
             firmware-overlay/FUNCTIONALITY_PRESERVATION_MATRIX_RU.md \
-            firmware-overlay/TRIM_STAGING_README_RU.md \\
+            firmware-overlay/TRIM_STAGING_README_RU.md \
             firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md
           unzip -t TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip
           sha256sum TESLA_S906_FEATURE_PRESERVING_TRIM_STAGING_NOT_FLASHABLE.zip > SHA256SUMS.txt
