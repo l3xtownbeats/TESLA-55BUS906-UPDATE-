@@ -286,6 +286,64 @@ jobs:
             echo "NOTICE: com.gathin.tvhome APK was not located in the extracted logical partitions." | tee -a "$REPORT"
           fi
 
+      - name: Audit board, panel and certificate references in vendor
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          WORK="$RUNNER_TEMP/tesla-fw"
+          VENDOR="$WORK/logical/vendor.img"
+          MOUNT="$WORK/vendor-audit-mount"
+          REPORT="$WORK/report/VENDOR_CONFIG_AUDIT.txt"
+          mkdir -p "$MOUNT" "$WORK/report"
+          {
+            echo "=== Read-only vendor board / panel / certificate configuration ==="
+            if [[ ! -s "$VENDOR" ]]; then
+              echo "ERROR: vendor.img not found; no configuration files inspected."
+              exit 0
+            fi
+            file "$VENDOR"
+            sha256sum "$VENDOR"
+          } | tee "$REPORT"
+
+          if ! sudo mount -o loop,ro,noload "$VENDOR" "$MOUNT" 2>> "$REPORT"; then
+            echo "ERROR: vendor.img could not be mounted read-only." | tee -a "$REPORT"
+            exit 0
+          fi
+          trap 'sudo umount "$MOUNT" 2>/dev/null || true' EXIT
+
+          for REL in \
+            tvconfig/config/board.ini \
+            tvconfig/config/model/Customer_1.ini \
+            tvconfig/config/SKY_Version/board_version.ini \
+            tvconfig/config/SKY_Version/panel_version.ini \
+            tvconfig/config/SKY_Version/pq_version.ini \
+            tvconfig/config/SKY_Version/aq_version.ini \
+            tvconfig/config/SKY_Version/edid_version.ini \
+            tvcertificate/hashkey.sign; do
+            SRC="$MOUNT/$REL"
+            [[ -f "$SRC" ]] || continue
+            {
+              echo
+              echo "=== $REL ==="
+              stat -c "%n %s bytes" "$SRC"
+              file "$SRC"
+              sha256sum "$SRC"
+              if [[ "$REL" == *hashkey.sign ]]; then
+                echo "Certificate/signature payload is not printed; first 64 bytes only:"
+                xxd -g1 -l 64 "$SRC"
+              else
+                sed -n "1,220p" "$SRC"
+              fi
+            } | tee -a "$REPORT"
+          done
+
+          echo >> "$REPORT"
+          echo "=== Nearby vendor configuration filenames ===" >> "$REPORT"
+          find "$MOUNT/vendor/tvconfig" -maxdepth 5 -type f \( -iname "*panel*" -o -iname "*board*" -o -iname "*pq*" -o -iname "*aq*" -o -iname "*tcon*" -o -iname "*edid*" \) -printf "%P %s bytes\n" 2>/dev/null | sort | head -n 240 | tee -a "$REPORT" || true
+
+          sudo umount "$MOUNT" 2>/dev/null || true
+          trap - EXIT
       - name: Upload firmware audit report
         if: always()
         uses: actions/upload-artifact@v4
