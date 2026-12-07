@@ -75,7 +75,7 @@
 | Package ID | Решение | Почему |
 |---|---|---|
 | `com.smartdevice.speedchannels` | ОТКЛЮЧИТЬ обратимо; удаление APK только после dependency audit | OEM-служба может иметь связи с Launcher/TV input |
-| `com.android.dynsystem` | ОТКЛЮЧИТЬ только после проверки штатного обновления/восстановления | Это Android Dynamic System Updates, не MStar USB UPDATE; не удалять recovery/update stack |
+| `com.android.dynsystem` | ОСТАВИТЬ ВКЛЮЧЁННЫМ | Не входит в утверждённые 9 отключаемых компонентов; сохранить штатный Dynamic System Updates и update/recovery stack |
 
 ## Hold / проверка перед окончательным решением
 
