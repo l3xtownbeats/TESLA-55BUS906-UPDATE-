@@ -73,7 +73,7 @@
 | Speed Channels (`com.smartdevice.speedchannels`) | ОТКЛЮЧИТЬ; физическое удаление — только если reverse-dependency audit подтверждает отсутствие системной зависимости |
 | Dynamic System Updates (`com.android.dynsystem`) | ОТКЛЮЧИТЬ после проверки, что штатный OTA/MBOOT/UPDATE DATE путь не использует пакет; не удалять Android update/recovery механизмы |
 | Netflix (`com.netflix.ninja`, `com.mstar.netflixobserver`, `com.mediatek.partner.netflix`) | ИСКЛЮЧИТЬ из Lite: удалить три APK/пакета и только подтверждённые Netflix-specific hooks; Widevine и HDCP оставить |
-| YouTube TV (`com.google.android.youtube.tv`) | СОХРАНИТЬ как установленное потоковое приложение; не удалять Google-зависимости |
+| YouTube TV (`com.google.android.youtube.tv`) | НЕ включать в Lite system image по умолчанию; пользователь может установить отдельно. Google-зависимости сохранить |
 | Prime Video (`com.amazon.amazonvideo.livingroom`) | СОХРАНИТЬ, если пакет присутствует и не создаёт проблем совместимости |
 | Google Play Store (`com.android.vending`) | СОХРАНИТЬ для установки и обновления пользовательских приложений |
 | LAMPA / ViMu / TorrServe | Не вшивать в system image; это отдельно устанавливаемые пользовательские приложения |
