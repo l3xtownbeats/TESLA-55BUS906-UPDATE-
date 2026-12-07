@@ -91,8 +91,10 @@ jobs:
           from pathlib import Path
           cfg = json.loads(Path("firmware-overlay/tvhome-theme/config.json").read_text(encoding="utf-8"))
           cleaner = "com.booster.ram.ramcleaner"
-          assert cfg.get("dock_apps", [None])[0] == cleaner
-          assert cfg.get("library_apps", [None])[0] == cleaner
+          streaming = ["com.netflix.ninja", "com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom"]
+          assert cfg.get("dock_apps") == streaming
+          assert cfg.get("library_apps") == streaming
+          assert cleaner not in cfg.get("dock_apps", []) and cleaner not in cfg.get("library_apps", [])
           assert cfg.get("dock_row") is False
           assert cfg.get("columns") == 6 and cfg.get("rows_below_dock") == 0
           assert cfg.get("always_show_names") is True
