@@ -57,6 +57,16 @@ Read-only разбор `_script.bin` показал размеры целевы�
 
 Эти значения не означают, что разделы лишние. Их файловые системы/форматы и обращения из MBOOT/Android ещё проверяются отдельным read-only job `Inspect large opaque MStar partitions`. `tvservice`, `linux_rootfs_a`, `upgrade`, `swconfig`, `3rd_a` и `3rd_rw` нельзя вырезать только на основании размера: сначала нужен полный listing и анализ boot/update references.
 
+## Измеренный размер APK и кандидаты на очистку
+
+Последующий полный byte-level inventory (Actions run `47889764926`, artifact `16095222396`) зафиксировал 114 APK files: 111 в system и 3 vendor overlays; суммарно 1,188,038,113 bytes (1,133.00 MiB). Из них 32 кандидата на физическое удаление после reverse-dependency audit занимают 568,922,303 bytes (542.57 MiB); ещё 11 кандидатов после функциональных испытаний — 65,753,152 bytes (62.71 MiB). Общая потенциальная сумма APK — 605.27 MiB исходных файлов, не гарантированное уменьшение финального BIN/RAR.
+
+Полная ведомость package/path/size: `APK_SIZE_TRIM_ESTIMATE_RU.md`. Политика удаления, hold-list и protected keep-list: `APK_CLEANUP_MATRIX_RU.md`. Физическое удаление и перепаковка ещё не выполнялись.
+
+### Дополнительный UPDATE-блокер: очистка userdata
+
+Read-only разбор `_script.bin` выявил команду `mmc erase.p userdata` без последующей записи исходного userdata. Полный заводской USB BIN по этой процедуре очищает пользовательский раздел. Для UPDATE поверх установленной системы требуется отдельный проверенный update-script без erase userdata; нельзя использовать полный BIN как data-preserving update.
+
 ## Заводской HOME и TV stack
 
 Обнаружены:
