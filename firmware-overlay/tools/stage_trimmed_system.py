@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fail-closed, offline-only APK trim staging for Tesla S906.
+"""Fail-closed, read-only APK dependency audit for Tesla S906.
 
-Default mode is AUDIT ONLY. --apply can remove ONLY package IDs in the
-reviewed safe list. It never rebuilds super/MStar, signs, flashes, or touches
-userdata. All feature-bearing and unverified packages stay in the image.
+This tool never mutates the mounted filesystem, deletes APKs, rebuilds
+super/MStar, signs, flashes, or touches userdata. Static scan results are
+diagnostic only and do not replace device-level functional testing.
 """
 from __future__ import annotations
 
