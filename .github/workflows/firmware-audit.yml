@@ -325,7 +325,17 @@ jobs:
           } >> "$REPORT"
 
           for PKG in com.netflix.ninja com.mstar.netflixobserver com.mediatek.partner.netflix com.mediatek.hotkey.dispatcher; do
-            if ! grep -Fq "$PKG"
+            if ! grep -Fq "$PKG" "$WORK/report/APK_PACKAGE_INVENTORY.txt"; then
+              echo "NOT FOUND in image: $PKG" >> "$WORK/report/NETFLIX_COMPONENTS_AUDIT.txt"
+            fi
+          done
+          {
+            echo
+            echo "=== Package inventory matches ==="
+            grep -E 'com\\.netflix\\.ninja|com\\.mstar\\.netflixobserver|com\\.mediatek\\.partner\\.netflix|com\\.mediatek\\.hotkey\\.dispatcher' "$WORK/report/APK_PACKAGE_INVENTORY.txt" || true
+          } >> "$WORK/report/NETFLIX_COMPONENTS_AUDIT.txt"
+
+          if ! grep -q 'com.gathin.tvhome' "$WORK/report/APK_PACKAGE_INVENTORY.txt"; then
             echo "NOTICE: com.gathin.tvhome APK was not located in the extracted logical partitions." | tee -a "$REPORT"
           fi
 
