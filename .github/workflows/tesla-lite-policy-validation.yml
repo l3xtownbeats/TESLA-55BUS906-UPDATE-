@@ -51,6 +51,11 @@ jobs:
           script=Path("firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1").read_text()
           for package in keep | disable:
               assert package in script, f"ADB script missing {package}"
+          # Device writes must fail closed on every exact identity check.
+          assert '$brand -notmatch \'^TESLA$\'' in script
+          assert '$model -notmatch \'(?i)(S906|55G7A|9K53G|SW4H)\'' in script
+          assert '$fingerprint -ne $expectedFingerprint' in script
+          assert '$expectedFingerprint = "Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys"' in script
           assert 'Invoke-Adb @("shell","pm","disable-user"' in script
           assert 'Invoke-Adb @("shell","pm","enable"' in script
           modes=Path("firmware-overlay/INSTALLATION_MODES_RU.md").read_text()
