@@ -374,3 +374,25 @@ PQ/AQ, EDID, TCON, NVRAM, параметры панели и заводскую 
 ### 13.4. Статус прошивки
 
 Ни run 57, ни диагностический ZIP не являются обновлением. Они не создавали flashable BIN, не подписывали AVB, не изменяли исходный BIN и не выполняли запись в телевизор. Статус выпуска остаётся **NO-GO / NOT FLASHABLE** до OEM-approved signing/update path, подтверждённого сохранения userdata, проверенного rollback/recovery на идентичной запасной плате и полного функционального тестирования.
+
+
+## 14. AIDA64 — Vulkan capabilities Mali-G52 (снимок пользователя)
+
+Пользователь передал дополнительные поля AIDA64 для Vulkan-устройства телевизора TESLA S906:
+
+- Vulkan device name: `Mali-G52`; тип: встроенный GPU.
+- Отображаемый объём памяти: `1,724,548 КБ` (примерно 1.64 GiB в пересчёте на 1024).
+- Максимальные размеры изображений: 1D — 16,384; 2D — 8,192 × 8,192; 3D — 4,096 × 4,096 × 4,096; cube — 8,192 × 8,192; максимум слоёв — 256.
+- Tেক্সельный буфер: максимум 65,536 элементов; uniform buffer range — 65,536; storage buffer range — 268,435,456 байт; push constants — 256 байт.
+- Buffer-image granularity — 4 KiB; bound descriptor sets — 4; per-stage descriptor samplers — 128; per-stage uniform buffers — 12.
+- AIDA64 показывает идентификатор устройства в виде `00001385-74021000`; без сверки с Vulkan VkPhysicalDeviceProperties не назначать отдельно vendorID/deviceID и не делать вывод о точной ревизии GPU.
+
+**Интерпретация и ограничения:**
+
+1. Это подтверждает, что диагностическое приложение видит Vulkan-устройство Mali-G52 и сообщает набор Vulkan limits. Это полезно дополнить ранее зафиксированными OpenGL ES 3.2 и расширениями GLES.
+2. Значение 1,724,548 КБ нельзя автоматически считать выделенной видеопамятью: на SoC телевизора GPU использует общую системную память, а AIDA64 может показывать Vulkan memory heap/доступный диапазон. Для точного вывода нужны Vulkan memory heaps/types и их flags из VkPhysicalDeviceMemoryProperties.
+3. Перечисленные максимумы — лимиты API/драйвера, а не гарантированные размеры реально выделяемых ресурсов или показатель производительности. Реальная аллокация зависит от heap budget, формата, tiling, usage flags, памяти и ограничений драйвера.
+4. Не делать вывод о поддержке конкретной версии Vulkan, Vulkan extensions, HDR/ASTC форматов или аппаратных функций только по этому фрагменту. Нужны Vulkan API version, driver version, device properties, extension list и memory types/heaps.
+5. Уникальный Vulkan device UUID в публичный журнал не переносится.
+
+**Следующий read-only этап:** получить из AIDA64 полный экран Vulkan (API/driver version, vendor/device properties, device type, extensions, memory heaps/types) и, если будет доступен ADB, сопоставить с системными GPU driver libraries. Не заменять Mali userspace, EGL/GLES/Vulkan loader или vendor GPU driver на основании одних лимитов.
