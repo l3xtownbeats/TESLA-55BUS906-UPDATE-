@@ -912,14 +912,13 @@ jobs:
           assert not old_payload.exists(), f"Obsolete payload manifest found: {old_payload}"
           assert policy.is_file(), "Optional-app policy is missing"
           cfg = json.loads(config_path.read_text(encoding="utf-8"))
+          installer = installer_path.read_text(encoding="utf-8")
           # Empty template arrays are intentional: runtime installer discovers installed apps.
           # It prepends RAM Cleaner only if it is already installed on the TV.
           assert cfg.get("dock_apps") == [], "Default dock must not pin stale/removed apps"
           assert cfg.get("library_apps") == [], "Default library must not preload stale/removed apps"
           assert "if ($cleanerInstalled)" in installer
           assert '$theme[$key] = @($CleanerPackage) + $keptApps' in installer
-
-          installer = installer_path.read_text(encoding="utf-8")
           assert 'pm path $CleanerPackage' in installer
           assert "Never install, update, enable, restore or remove it." in installer
           for line in installer.splitlines():
