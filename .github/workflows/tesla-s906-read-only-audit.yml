@@ -43,6 +43,10 @@ jobs:
             firmware-overlay/tools/test_stage_trimmed_system.py
             firmware-overlay/apk-cleanup-manifest.json
             firmware-overlay/trim-safe-package-ids.txt
+            firmware-overlay/TRIM_STAGING_README_RU.md
+            firmware-overlay/APK_CLEANUP_MATRIX_RU.md
+            firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md
+            .github/workflows/tesla-s906-read-only-audit.yml
           sparse-checkout-cone-mode: false
 
       - name: Validate dual install-mode contract
@@ -88,7 +92,30 @@ jobs:
               total += int(row["size_bytes"])
           assert total == manifest["review_scope_apk_bytes"]
           assert manifest["owner_approved_remove_apk_bytes"] == total
+
+          # Keep the written release policy aligned with the actual copy-only staging workflow.
+          readme = Path("firmware-overlay/TRIM_STAGING_README_RU.md").read_text(encoding="utf-8")
+          matrix = Path("firmware-overlay/APK_CLEANUP_MATRIX_RU.md").read_text(encoding="utf-8")
+          gate = Path("firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md").read_text(encoding="utf-8")
+          workflow = Path(".github/workflows/tesla-s906-read-only-audit.yml").read_text(encoding="utf-8")
+          for package in expected:
+              assert package in readme, f"Staging README does not document {package}"
+              assert package in workflow, f"Staging workflow missing exact package guard {package}"
+          for marker in ("LAB ONLY", "NOT FLASHABLE", "staging/system_trimmed.img",
+                         "Исходный BIN", "не изменяется"):
+              assert marker.lower() in readme.lower(), f"Staging README missing marker: {marker}"
+          assert "не производит system.img" not in readme.lower()
+          assert "одноразовую копию" in matrix.lower()
+          assert "НЕ прошивается" in matrix
+          assert "трёх APK" in gate
+          assert 'sudo python3 firmware-overlay/tools/stage_trimmed_system.py' in workflow
+          assert 'mount -t ext4 -o loop,ro,noload "$SYSTEM"' in workflow
+          assert 'cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
+          assert 'cmp -s "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
+          assert '"$GITHUB_WORKSPACE/staging/system_trimmed.img"' in workflow
           print(f"PASS: owner-approved staging scope has 3 APKs; {total} source APK bytes.")
+          print("PASS: original system image is immutable; only an offline copy can be staged.")
+          print("PASS: docs, source checks, protected-package verification and NOT FLASHABLE labels agree.")
           print("PASS: explicit approval recorded for staging-only removal; original image remains immutable.")
           PY
 
