@@ -54,7 +54,22 @@ $fingerprint = (Invoke-Adb @("shell","getprop","ro.build.fingerprint") | Select-
 $expectedFingerprint = "Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys"
 
 # Fail closed: never change package state if any exact target identity is missing or differs.
-if ([string]::IsNullOrWhiteSpace($brand) -or $brand -notmatch '^TESLA
+if ([string]::IsNullOrWhiteSpace($brand) -or -not $brand.Equals("TESLA", [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "Safety stop: expected ro.product.brand=TESLA, detected '$brand'. No package state changed."
+}
+if ([string]::IsNullOrWhiteSpace($model) -or (
+    $model.IndexOf("S906", [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -and
+    $model.IndexOf("55G7A", [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -and
+    $model.IndexOf("9K53G", [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -and
+    $model.IndexOf("SW4H", [System.StringComparison]::OrdinalIgnoreCase) -lt 0
+)) {
+    throw "Safety stop: missing or non-matching TESLA S906 model identity '$model'. No package state changed."
+}
+if ([string]::IsNullOrWhiteSpace($fingerprint) -or $fingerprint -cne $expectedFingerprint) {
+    throw "Safety stop: exact factory build fingerprint mismatch. Detected '$fingerprint'. No package state changed."
+}
+Write-Host "Target verified: $brand $model / serial $script:Device / API $api"
+Write-Host "Factory fingerprint verified: $fingerprint"
 
 function Get-PackageState {
     param([string]$Package)
