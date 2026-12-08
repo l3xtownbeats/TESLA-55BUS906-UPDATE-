@@ -85,7 +85,7 @@ jobs:
               assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower())
               total += int(row["size_bytes"])
           assert total == manifest["review_scope_apk_bytes"]
-          assert manifest["owner_approved_remove_apk_bytes"] == 0
+          assert manifest["owner_approved_remove_apk_bytes"] == total
           print(f"PASS: owner-approved staging scope has 3 APKs; {total} source APK bytes.")
           print("PASS: explicit approval recorded for staging-only removal; original image remains immutable.")
           PY
