@@ -46,6 +46,11 @@
 
 Даже когда три APK удалены только из staging-копии и ext4 проходит `e2fsck`, это доказывает только целостность staged filesystem. Это не доказывает, что новый `super` подписан, что AVB его примет, или что MStar USB update не сотрёт данные.
 
+
+### Поведение read-only CI при прямых ссылках
+
+Если system/vendor scan обнаруживает хотя бы одну прямую ссылку на package ID, workflow выставляет `BLOCKED_DIRECT_REFERENCES`, сохраняет `TRIM_STAGING_BLOCKED.json` и публикует только диагностический архив. Ветка с блокировкой завершается штатно; копирование, writable mount и удаление каталогов не выполняются. Отсутствие прямых строк не заменяет runtime functional testing.
+
 ## 5. Статусы артефактов
 
 - `TESLA_S906_CleanYourTV_MINIMAL_GLASS_Provisioning.zip` — пакет настройки Android launcher/theme, не прошивка.
