@@ -28,6 +28,7 @@ jobs:
             firmware-overlay/LITE_PROVISIONING_README_RU.md
             firmware-overlay/tools/test_lite_provisioning.py
             firmware-overlay/install-mode-policy.json
+            firmware-overlay/tools/validate_install_modes.py
             firmware-overlay/INSTALLATION_MODES_RU.md
           sparse-checkout-cone-mode: false
 
