@@ -92,11 +92,9 @@ foreach ($p in $NeverDisable) {
 foreach ($p in $KeepEnabled) {
     $state = Get-PackageState $p
     if ($state -eq "MISSING") { Write-Warning "Keep-enabled package not found: $p"; continue }
-    if ($state -ne "ENABLED" -and $Apply) {
-        Invoke-Adb @("shell","pm","enable","--user","0",$p) | Out-Null
-        $state = Get-PackageState $p
+    if ($state -ne "ENABLED") {
+        throw "Safety stop: backup transport is not already enabled: $p ($state). No package was enabled or restored."
     }
-    if ($state -ne "ENABLED") { throw "Backup transport must remain enabled: $p ($state)" }
     Write-Host "KEEP ENABLED  $p"
 }
 
