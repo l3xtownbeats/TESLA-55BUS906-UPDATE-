@@ -86,7 +86,13 @@ jobs:
           assert "reference_blocked_packages" in audit_workflow
           assert "TRIM_STAGING_BLOCKED.json" in audit_workflow
           assert "staging_status=blocked_by_direct_references" in audit_workflow
-          assert audit_workflow.index("reference_blocked_packages") < audit_workflow.index('cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"')
+          assert 'STAGING_GATE="$(python3 - "$SUMMARY" <<' in audit_workflow
+          assert 'print("BLOCKED")' in audit_workflow
+          assert 'print("CLEAN")' in audit_workflow
+          assert 'elif [[ "$STAGING_GATE" != "CLEAN" ]]' in audit_workflow
+          assert "expected_source =" in audit_workflow
+          assert "filesystem_changes" in audit_workflow
+          assert audit_workflow.index("STAGING_GATE=") < audit_workflow.index('cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"')
           print("PASS: direct references gate staging before copying or mounting a writable system image.")
           PY
       - name: Parse PowerShell scripts with AST parser
