@@ -2,8 +2,12 @@
   "schema_version": 1,
   "device": "TESLA 55S906BUS / 9K53G / 55G7A / Android 10 API 29",
   "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
-  "intent": "Read-only review scope for three apps the owner reports as already removed from the live TV. This is not authorization to remove APKs from the factory firmware. Physical APK deletion remains suspended.",
-  "remove_after_dependency_audit": [],
+  "intent": "Owner explicitly approved staging-only removal of these three applications from a copied system image. Approval does not authorize flashing; the original image remains untouched and the resulting artifact is not flashable pending OEM-compatible signing and update verification.",
+  "remove_after_dependency_audit": [
+    "com.netflix.ninja",
+    "com.amazon.amazonvideo.livingroom",
+    "com.google.android.youtube.tv"
+  ],
   "remove_after_functional_tests": [],
   "disable_only": [
     "com.smartdevice.speedchannels",
@@ -63,8 +67,8 @@
     "Do not remove/modify Widevine, HDCP, OEM Crypto, certificates, MBOOT/MBOOTBAK, vbmeta, recovery, tvcertificate, tvconfig, FRC, PQ/AQ, EDID, TCON, panel gamma, audio/DTS configuration, HDMI/CEC or tuner stack.",
     "Do not remove the stock Google TV Launcher until CleanYourTV is installed, selected as HOME, cold-boot tested and rollback is proven.",
     "Do not physically delete packages from a production update until reverse-dependency checks and OEM-signature/update-verifier compatibility are proven.",
-    "Physical APK removal approval is limited to com.netflix.ninja, com.amazon.amazonvideo.livingroom and com.google.android.youtube.tv; support packages and all other measured candidates remain review-only.",
-    "A package with any unresolved direct reference or without per-package functional test evidence must remain in the image."
+    "Owner-approved physical APK staging removal is limited to com.netflix.ninja, com.amazon.amazonvideo.livingroom and com.google.android.youtube.tv; all other measured candidates remain review-only.",
+    "Any package with a direct static reference is blocked from staging removal; unresolved dynamic/native dependencies still require TV functional testing before a flashable release."
   ],
   "measured_apk_size_audit": {
     "source_workflow_run": 47889764926,
@@ -331,7 +335,6 @@
   "review_hold_not_approved_for_removal": [
     "android.autoinstalls.config.SW",
     "com.Smartdevice.emanual",
-    "com.amazon.amazonvideo.livingroom",
     "com.android.companiondevicemanager",
     "com.android.deskclock",
     "com.android.dreams.basic",
@@ -354,13 +357,11 @@
     "com.google.android.tv.remote.service",
     "com.google.android.tvrecommendations",
     "com.google.android.videos",
-    "com.google.android.youtube.tv",
     "com.google.android.youtube.tvmusic",
     "com.liskovsoft.leankeyboard",
     "com.mediatek.partner.netflix",
     "com.mstar.android.tv.disclaimercustomization",
     "com.mstar.netflixobserver",
-    "com.netflix.ninja",
     "com.qjy.browser",
     "com.security.SwaiotTV",
     "com.sky.market",
@@ -374,8 +375,12 @@
     "com.tianci.localmedia",
     "fusion.android.tv.demo"
   ],
-  "owner_approved_remove": [],
-  "owner_approved_remove_apk_bytes": 0,
+  "owner_approved_remove": [
+    "com.netflix.ninja",
+    "com.amazon.amazonvideo.livingroom",
+    "com.google.android.youtube.tv"
+  ],
+  "owner_approved_remove_apk_bytes": 202642951,
   "review_scope_packages": [
     "com.netflix.ninja",
     "com.amazon.amazonvideo.livingroom",
