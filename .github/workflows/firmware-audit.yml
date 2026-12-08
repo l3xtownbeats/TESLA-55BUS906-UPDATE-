@@ -193,8 +193,21 @@ jobs:
               if grep -qi 'ext[234] filesystem' <<< "$FTYPE"; then
                 echo "-- ext filesystem metadata --"
                 sudo dumpe2fs -h "$IMG" 2>&1 | head -n 100 || true
+                echo "-- read-only filesystem integrity check (no repairs) --"
+                sudo e2fsck -fn "$IMG" 2>&1 | head -n 180 || true
                 echo "-- root directory entries --"
-                sudo debugfs -R 'ls -p /' "$IMG" 2>&1 | head -n 160 || true
+                ROOT_LIST="$(sudo debugfs -R 'ls -p /' "$IMG" 2>&1 || true)"
+                printf '%s\n' "$ROOT_LIST" | head -n 180
+                if [[ "$NAME" == "tvservice" ]]; then
+                  echo "-- tvservice root inode metadata --"
+                  sudo debugfs -R 'stat <2>' "$IMG" 2>&1 | head -n 80 || true
+                  echo "-- tvservice one-level directory listings (read-only) --"
+                  while IFS= read -r DIRNAME; do
+                    [[ -n "$DIRNAME" ]] || continue
+                    echo "### /$DIRNAME"
+                    sudo debugfs -R "ls -p /$DIRNAME" "$IMG" 2>&1 | head -n 120 || true
+                  done < <(printf '%s\n' "$ROOT_LIST" | awk -F/ '$3 ~ /^040/ && $6 != "." && $6 != ".." {print $6}' | sort -u)
+                fi
                 DEST="$WORK/opaque/$NAME"
                 mkdir -p "$DEST"
                 DUMP_LOG="$WORK/report/$NAME-debugfs-rdump.log"
@@ -204,6 +217,20 @@ jobs:
                   du -x -h -d 3 "$DEST" 2>&1 | sort -h | tail -n 100 || true
                   echo "-- extracted file count --"
                   find "$DEST" -type f | wc -l
+                  if [[ "$NAME" == "swconfig" ]]; then
+                    echo "-- swconfig board-config file inventory --"
+                    find "$DEST/skydata/Config" -type f -printf '%P %s bytes\n' 2>/dev/null | sort | head -n 120 || true
+                    echo "-- swconfig version-file references to board/panel/PQ/AQ/EDID/TCON/audio/certificate --"
+                    if [[ -f "$DEST/swconfig_version.ini" ]]; then
+                      grep -Ei 'board|panel|tcon|gamma|pq|aq|edid|overscan|hashkey|ir_config|netflixsupport|BasicSound|Dolby|Dts|Dap' "$DEST/swconfig_version.ini" | head -n 180 || true
+                    fi
+                    echo "-- selected non-calibration profile identifiers only --"
+                    find "$DEST/skydata/Config" -type f -name '*.ini' -print0 2>/dev/null |
+                      while IFS= read -r -d '' CFG; do
+                        echo "### $(printf '%s' "$CFG" | sed "s|^$DEST/||")"
+                        grep -Ei '^[[:space:]]*(Brand|Customer|Model|Product|Board|PID|Panel|PanelName|PanelType|PanelFreq|PanelMaxVfreq|Resolution|ScreenSize|NetflixSupport|FRC|MEMC|3D)[[:space:]_A-Za-z0-9.-]*[=:]' "$CFG" | head -n 80 || true
+                      done
+                  fi
                 else
                   sudo chown -R "$(id -u):$(id -g)" "$DEST" 2>/dev/null || true
                   echo "READ_ONLY_R DUMP FAILED; see $DUMP_LOG"
