@@ -58,9 +58,21 @@ try {
     }
 
     $home = (Invoke-Adb -AdbArgs @("shell", "cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.HOME")) -join [Environment]::NewLine
-    $packageLines = Invoke-Adb -AdbArgs @("shell", "pm list packages -f --user $user")
+
+    # Compare PackageManager's normal list with -u (including packages uninstalled for this Android user).
+    $installedPackageLines = Invoke-Adb -AdbArgs @("shell", "pm list packages -f --user $user")
+    $packageLines = Invoke-Adb -AdbArgs @("shell", "pm list packages -u -f --user $user")
     $disabledLines = Invoke-Adb -AdbArgs @("shell", "pm list packages -d --user $user")
-    $thirdPartyLines = Invoke-Adb -AdbArgs @("shell", "pm list packages -3 --user $user")
+    $thirdPartyLines = Invoke-Adb -AdbArgs @("shell", "pm list packages -u -3 --user $user")
+
+    $installedForUser = @{}
+    foreach ($line in $installedPackageLines) {
+        if ($line -match '^package:(.+)=(\S+)$') {
+            $installedForUser[$Matches[2]] = $true
+        } elseif ($line -match '^package:(\S+)$') {
+            $installedForUser[$Matches[1]] = $true
+        }
+    }
 
     $disabled = @{}
     foreach ($line in $disabledLines) {
@@ -77,10 +89,13 @@ try {
         if ($line -match '^package:(.+)=(\S+)$') {
             $apkPath = $Matches[1]
             $packageName = $Matches[2]
+            $isInstalledForUser = [bool]$installedForUser.ContainsKey($packageName)
             $scope = if ($thirdParty.ContainsKey($packageName)) { "ThirdParty" } else { "SystemOrPreload" }
             $packages += [pscustomobject]@{
                 Package = $packageName
                 Scope = $scope
+                InstalledForUser = $isInstalledForUser
+                RemovedForUser = (-not $isInstalledForUser)
                 DisabledForUser = [bool]$disabled.ContainsKey($packageName)
                 ApkPath = $apkPath
                 IsCleanYourTV = ($packageName -eq $CleanYourTVPackage)
@@ -89,7 +104,7 @@ try {
         }
     }
 
-    $memText = Invoke-Adb -AdbArgs @("shell", "cat /proc/meminfo")
+$memText = Invoke-Adb -AdbArgs @("shell", "cat /proc/meminfo")
     $memory = [ordered]@{}
     foreach ($line in $memText) {
         if ($line -match '^(MemTotal|MemAvailable|MemFree|SwapTotal|SwapFree):\s+(\d+)\s+kB') {
@@ -100,9 +115,12 @@ try {
 
     $packageMap = @{}
     foreach ($p in $packages) { $packageMap[$p.Package] = $p }
-    $cleanInstalled = $packageMap.ContainsKey($CleanYourTVPackage)
-    $stockInstalled = $packageMap.ContainsKey($AndroidTVHomePackage)
-    $stockDisabled = $disabled.ContainsKey($AndroidTVHomePackage)
+    $removedForUser = @($packages | Where-Object { $_.RemovedForUser })
+    $installedCount = @($packages | Where-Object { $_.InstalledForUser }).Count
+    $cleanInstalled = $packageMap.ContainsKey($CleanYourTVPackage) -and $packageMap[$CleanYourTVPackage].InstalledForUser
+    $stockInstalled = $packageMap.ContainsKey($AndroidTVHomePackage) -and $packageMap[$AndroidTVHomePackage].InstalledForUser
+    $cleanDisabled = if ($cleanInstalled) { [bool]$packageMap[$CleanYourTVPackage].DisabledForUser } else { $null }
+    $stockDisabled = if ($stockInstalled) { [bool]$packageMap[$AndroidTVHomePackage].DisabledForUser } else { $null }
 
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $outDir = Join-Path $PSScriptRoot "TESLA-S906-ReadOnly-Audit-$stamp"
@@ -114,29 +132,36 @@ try {
         DeviceProperties = $properties
         CurrentHomeResolver = $home.Trim()
         CleanYourTVInstalled = $cleanInstalled
-        CleanYourTVDisabled = if ($cleanInstalled) { $packages | Where-Object Package -eq $CleanYourTVPackage | Select-Object -First 1 -ExpandProperty DisabledForUser } else { $null }
+        CleanYourTVDisabled = $cleanDisabled
         AndroidTVHomeInstalled = $stockInstalled
         AndroidTVHomeDisabled = $stockDisabled
         PackageCount = $packages.Count
+        InstalledPackageCountForUser = $installedCount
+        RemovedPackageCountForUser = $removedForUser.Count
+        RemovedPackageIdsForUser = @($removedForUser | Select-Object -ExpandProperty Package)
         ThirdPartyPackageCount = @($packages | Where-Object Scope -eq "ThirdParty").Count
-        DisabledPackageCount = @($packages | Where-Object DisabledForUser).Count
+        DisabledPackageCount = @($packages | Where-Object { $_.InstalledForUser -and $_.DisabledForUser }).Count
         Memory = $memory
         DataFilesystem = $disk
         ReadOnly = $true
         DeviceSerialSaved = $false
         NoAppDataOrAccountsCollected = $true
+        PackageStateSnapshotOnly = $true
     }
 
-    $json = $report | ConvertTo-Json -Depth 10
+        $json = $report | ConvertTo-Json -Depth 10
     [System.IO.File]::WriteAllText((Join-Path $outDir "report.json"), $json, (New-Object System.Text.UTF8Encoding($false)))
     $packages | Sort-Object Scope, Package | Export-Csv -LiteralPath (Join-Path $outDir "packages.csv") -NoTypeInformation -Encoding UTF8
     $packages | Sort-Object Scope, Package | Format-Table -AutoSize | Out-String -Width 240 |
         Set-Content -LiteralPath (Join-Path $outDir "packages.txt") -Encoding UTF8
-    [System.IO.File]::WriteAllText((Join-Path $outDir "data-filesystem.txt"), $disk, (New-Object System.Text.UTF8Encoding($false)))
+    $removedForUser | Sort-Object Package | Export-Csv -LiteralPath (Join-Path $outDir "removed-packages.csv") -NoTypeInformation -Encoding UTF8
+        [System.IO.File]::WriteAllText((Join-Path $outDir "data-filesystem.txt"), $disk, (New-Object System.Text.UTF8Encoding($false)))
 
     Write-Host "READ-ONLY AUDIT COMPLETE."
     Write-Host "Output folder: $outDir"
-    Write-Host "Installed packages: $($packages.Count)"
+    Write-Host "Registered packages: $($packages.Count)"
+    Write-Host "Installed for current user: $installedCount"
+    Write-Host "Removed for current user (not to be restored): $($removedForUser.Count)"
     Write-Host "Third-party packages: $($report.ThirdPartyPackageCount)"
     Write-Host "Disabled packages: $($report.DisabledPackageCount)"
     Write-Host "CleanYourTV installed: $cleanInstalled"
