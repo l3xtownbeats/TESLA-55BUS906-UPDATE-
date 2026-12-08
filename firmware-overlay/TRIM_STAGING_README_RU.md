@@ -1,6 +1,6 @@
 # TESLA 55S906BUS — офлайн APK dependency audit и staging-копия
 
-**LAB ONLY / НЕ ПРОШИВАТЬ / NOT FLASHABLE.** Workflow исследует исходный образ, а затем при прохождении строгих проверок создаёт отдельную изменённую копию `system.img`. Исходный BIN, исходный logical `system.img` и сам телевизор не изменяются.
+**LAB ONLY / НЕ ПРОШИВАТЬ / NOT FLASHABLE.** Workflow исследует исходный образ read-only. При прямых конфигурационных ссылках staging копии не создаёт; только если все проверки проходят, может создать отдельную лабораторную копию `system.img`. Исходный BIN, исходный logical `system.img` и сам телевизор не изменяются.
 
 ## Ограниченная область staging
 
@@ -19,7 +19,7 @@
 3. Проверяет APK identity, путь, размер и SHA-256 каждого из трёх указанных пакетов.
 4. Проверяет наличие защищённых Android TV/OEM/Google/MediaTek пакетов.
 5. Сканирует файлы system и vendor на прямые текстовые, бинарные и DEX-ссылки на три Package ID.
-6. Если обнаружена хотя бы одна прямая ссылка, размер/хэш не совпал, protected package отсутствует или layout неоднозначен — staging прекращается.
+6. Если обнаружена хотя бы одна прямая ссылка, размер/хэш не совпал, protected package отсутствует или layout неоднозначен — workflow записывает статус `BLOCKED`, публикует dependency-отчёт и штатно завершает аудит; system image не копируется и не монтируется для записи.
 7. Только при нуле прямых ссылок копирует оригинальный `system.img` в `staging/system_trimmed.img` и удаляет точные APK-каталоги только из этой копии.
 8. Повторно проверяет файловую систему, отсутствие трёх целевых Package ID и наличие protected keep-list.
 
@@ -35,11 +35,10 @@
 ## Артефакты
 
 - `TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip` — отчёты и документация; **staged system image в ZIP не включён**.
-- `staging/system_trimmed.img` — отдельный лабораторный образ-копия с тремя удалёнными пакетами, публикуется отдельным файлом в том же GitHub Actions artifact.
-- `staging/SHA256SUMS.txt` — SHA-256 staged image.
-- `trim-reports/stage/APK_REMOVAL_STAGE_VERIFICATION.json` — перечень изменений и подтверждение, что исходный образ не менялся.
+- При прямых ссылках: только `trim-reports/TRIM_STAGING_BLOCKED.json` и read-only dependency report; staged image отсутствует.
+- Только если статические ссылки отсутствуют: `staging/system_trimmed.img` — disposable lab copy; `staging/SHA256SUMS.txt` — её SHA-256; `APK_REMOVAL_STAGE_VERIFICATION.json` — перечень лабораторных изменений.
 
-Имя GitHub Actions artifact: `TESLA-S906-approved-APK-removal-staging-NOT-FLASHABLE`.
+Имя GitHub Actions artifact: `TESLA-S906-dependency-audit-NOT-FLASHABLE`.
 
 ## Защищённые функции
 
