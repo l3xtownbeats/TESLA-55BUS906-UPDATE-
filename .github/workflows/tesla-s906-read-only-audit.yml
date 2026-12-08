@@ -1,4 +1,4 @@
-name: TESLA S906 safe install policy and read-only APK audit
+name: TESLA S906 safe install policy, APK audit and approved staging
 
 on:
   push:
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 firmware-overlay/tools/validate_install_modes.py
-          python3 -m py_compile firmware-overlay/tools/validate_install_modes.py firmware-overlay/tools/stage_trimmed_system.py firmware-overlay/tools/test_stage_trimmed_system.py
+          python3 -m py_compile firmware-overlay/tools/validate_install_modes.py firmware-overlay/tools/stage_trimmed_system.py firmware-overlay/tools/stage_approved_apk_removal.py firmware-overlay/tools/test_stage_trimmed_system.py
           python3 firmware-overlay/tools/test_stage_trimmed_system.py
           python3 - <<'PY'
           import json
@@ -206,6 +206,46 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/trim-reports"
           cp -a "$WORK/report/." "$GITHUB_WORKSPACE/trim-reports/"
 
+      - name: Stage approved APK removals in a copied system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/tesla-audit"
+          MOUNT="$WORK/mount"
+          SOURCE_SYSTEM="$WORK/logical/system.img"
+          STAGED_SYSTEM="$WORK/staging/system_trimmed.img"
+          mkdir -p "$WORK/staging" "$MOUNT/stage" "$GITHUB_WORKSPACE/staging"
+          cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"
+          sha256sum "$SOURCE_SYSTEM" "$STAGED_SYSTEM" | tee "$WORK/report/STAGING_SOURCE_COPY_HASHES.txt"
+          cmp -s "$SOURCE_SYSTEM" "$STAGED_SYSTEM" || { echo "Staging copy differs before modification"; exit 6; }
+          sudo mount -t ext4 -o loop,rw "$STAGED_SYSTEM" "$MOUNT/stage"
+          trap 'sudo umount "$MOUNT/stage" 2>/dev/null || true' EXIT
+          python3 firmware-overlay/tools/stage_approved_apk_removal.py \
+            --stage-root "$MOUNT/stage" \
+            --manifest firmware-overlay/apk-cleanup-manifest.json \
+            --approved-list firmware-overlay/trim-safe-package-ids.txt \
+            --audit-summary "$WORK/report/trim/TRIM_SUMMARY.json" \
+            --report-dir "$WORK/report/stage"
+          sync
+          sudo umount "$MOUNT/stage"
+          trap - EXIT
+          sudo e2fsck -fn "$STAGED_SYSTEM" | tee "$WORK/report/STAGED_SYSTEM_E2FSCK.txt"
+          sudo mount -t ext4 -o loop,ro,noload "$STAGED_SYSTEM" "$MOUNT/stage"
+          trap 'sudo umount "$MOUNT/stage" 2>/dev/null || true' EXIT
+          python3 firmware-overlay/tools/stage_approved_apk_removal.py \
+            --stage-root "$MOUNT/stage" \
+            --manifest firmware-overlay/apk-cleanup-manifest.json \
+            --approved-list firmware-overlay/trim-safe-package-ids.txt \
+            --audit-summary "$WORK/report/trim/TRIM_SUMMARY.json" \
+            --report-dir "$WORK/report/stage" \
+            --verify-only
+          sudo umount "$MOUNT/stage"
+          trap - EXIT
+          mkdir -p "$GITHUB_WORKSPACE/trim-reports"
+          cp -a "$WORK/report/." "$GITHUB_WORKSPACE/trim-reports/"
+          cp "$STAGED_SYSTEM" "$GITHUB_WORKSPACE/staging/system_trimmed.img"
+          sha256sum "$GITHUB_WORKSPACE/staging/system_trimmed.img" > "$GITHUB_WORKSPACE/staging/SHA256SUMS.txt"
+
       - name: Package dependency audit report only
         shell: bash
         run: |
@@ -223,8 +263,11 @@ jobs:
       - name: Upload non-flashable dependency audit
         uses: actions/upload-artifact@v4
         with:
-          name: TESLA-S906-read-only-APK-dependency-audit-NOT-FLASHABLE
+          name: TESLA-S906-approved-APK-removal-staging-NOT-FLASHABLE
           path: |
             TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip
             SHA256SUMS.txt
+            staging/system_trimmed.img
+            staging/SHA256SUMS.txt
+          compression-level: 0
           retention-days: 14
