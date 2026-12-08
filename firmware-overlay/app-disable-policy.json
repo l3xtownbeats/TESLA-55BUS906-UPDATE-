@@ -8,7 +8,8 @@
     "Never disable backup transports listed under keep_enabled.",
     "SpeedChannels may be disabled only after Live TV, tuner scan, channel list, EPG, playback and cold boot tests pass.",
     "Partner Setup and One Time Initializer may be disabled only after initial setup, Google account setup, network setup and reboot have completed successfully.",
-    "No boot-time service, init rc, OTA script or provisioning hook is added to disable these packages automatically."
+    "No boot-time service, init rc, OTA script or provisioning hook is added to disable these packages automatically.",
+    "Keep Google TV Voice Search (Katniss), Google TTS and TalkBack out of automatic disable policy to preserve internal search and accessibility."
   ],
   "keep_enabled": [
     {
@@ -24,25 +25,10 @@
   ],
   "disable_reversibly": [
     {
-      "package": "com.google.android.tts",
-      "name": "Google Text-to-Speech",
-      "stage": "after_boot_validation"
-    },
-    {
-      "package": "com.google.android.marvin.talkback",
-      "name": "TalkBack",
-      "stage": "after_boot_validation"
-    },
-    {
       "package": "android.autoinstalls.config.SW",
       "name": "Partner Auto Install",
-      "stage": "after_initial_setup"
-    },
-    {
-      "package": "com.google.android.katniss",
-      "name": "Katniss / Google TV Voice Search",
-      "stage": "after_boot_validation",
-      "note": "APK remains installed; voice search becomes unavailable while disabled."
+      "stage": "after_initial_setup",
+      "note": "Reversible; only after initial setup, account/network setup and reboot are confirmed."
     }
   ],
   "disable_after_tests": [
@@ -95,7 +81,22 @@
     {
       "package": "com.android.dynsystem",
       "name": "Dynamic System Updates",
-      "reason": "Not part of the nine-package disable decision; keep enabled and preserve the APK."
+      "reason": "Not part of the disable decision; keep enabled and preserve the APK."
+    },
+    {
+      "package": "com.google.android.tts",
+      "name": "Google Text-to-Speech",
+      "reason": "Preserve accessibility/read-aloud functionality; never automatically disable or restore."
+    },
+    {
+      "package": "com.google.android.marvin.talkback",
+      "name": "TalkBack",
+      "reason": "Preserve accessibility; never automatically disable or restore."
+    },
+    {
+      "package": "com.google.android.katniss",
+      "name": "Google TV Voice Search (Katniss)",
+      "reason": "Preserve internal voice search; never automatically disable or restore."
     }
   ]
 }
