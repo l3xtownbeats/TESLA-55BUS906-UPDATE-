@@ -74,7 +74,7 @@ try {
             $value = [string]$backup.settings.$key
             Invoke-Adb @("shell", "settings", "put", "global", $key, $value) | Out-Null
             $actual = Get-GlobalSetting $key
-            if ($actual -ne $value) { throw "Restore read-back failed for $key: expected '$value', got '$actual'." }
+            if ($actual -ne $value) { throw "Restore read-back failed for ${key}: expected '$value', got '$actual'." }
             Write-Host "RESTORED $key = $actual"
         }
         Write-Host "Restore completed and verified."
@@ -113,7 +113,7 @@ try {
         foreach ($key in $Settings) {
             Invoke-Adb @("shell", "settings", "put", "global", $key, $TargetValue) | Out-Null
             $actual = Get-GlobalSetting $key
-            if ($actual -ne $TargetValue) { throw "Read-back failed for $key: expected '$TargetValue', got '$actual'." }
+            if ($actual -ne $TargetValue) { throw "Read-back failed for ${key}: expected '$TargetValue', got '$actual'." }
             Write-Host "APPLIED $key = $actual"
         }
     } catch {
@@ -122,7 +122,7 @@ try {
             $value = [string]$before[$key]
             Invoke-Adb @("shell", "settings", "put", "global", $key, $value) | Out-Null
             $actual = Get-GlobalSetting $key
-            if ($actual -ne $value) { Write-Warning "Rollback verification failed for $key: expected '$value', got '$actual'." }
+            if ($actual -ne $value) { Write-Warning "Rollback verification failed for ${key}: expected '$value', got '$actual'." }
         }
         throw
     }
