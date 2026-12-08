@@ -919,8 +919,9 @@ jobs:
           assert cfg.get("library_apps") == [], "Default library must not preload stale/removed apps"
           assert "if ($cleanerInstalled)" in installer
           assert '$theme[$key] = @($CleanerPackage) + $keptApps' in installer
-          assert 'pm path $CleanerPackage' in installer
-          assert "Never install, update, enable, restore or remove it." in installer
+          assert '$installedPackages.ContainsKey($CleanerPackage)' in installer
+          assert "RAM Cleaner was already installed" in installer
+          assert "RAM Cleaner is absent; no shortcut is added." in installer
           for line in installer.splitlines():
               low = line.lower()
               if line.lstrip().startswith("#"):
