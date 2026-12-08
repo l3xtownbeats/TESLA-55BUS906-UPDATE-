@@ -339,43 +339,16 @@
   ],
   "review_hold_not_approved_for_removal": [
     "android.autoinstalls.config.SW",
-    "com.Smartdevice.emanual",
     "com.android.companiondevicemanager",
-    "com.android.deskclock",
-    "com.android.dreams.basic",
-    "com.android.htmlviewer",
     "com.android.localtransport",
-    "com.android.printspooler",
-    "com.android.providers.userdictionary",
     "com.android.sharedstoragebackup",
-    "com.android.wallpaperbackup",
-    "com.facebook.katana",
-    "com.google.android.backdrop",
-    "com.google.android.feedback",
     "com.google.android.katniss",
     "com.google.android.marvin.talkback",
-    "com.google.android.play.games",
-    "com.google.android.sss.authbridge",
-    "com.google.android.syncadapters.calendar",
     "com.google.android.tts",
-    "com.google.android.tv.bugreportsender",
     "com.google.android.tv.remote.service",
-    "com.google.android.tvrecommendations",
-    "com.google.android.videos",
     "com.google.android.youtube.tvmusic",
-    "com.liskovsoft.leankeyboard",
-    "com.mediatek.partner.netflix",
-    "com.mstar.netflixobserver",
-    "com.qjy.browser",
-    "com.security.SwaiotTV",
-    "com.sky.market",
-    "com.smartdevice.acr.recommendation",
-    "com.smartdevice.epopplayer",
     "com.smartdevice.myapp",
-    "com.smartdevice.recommendation",
-    "com.smartdevice.tvworkwithalexa",
-    "com.tianci.localmedia",
-    "fusion.android.tv.demo"
+    "com.tianci.localmedia"
   ],
   "owner_approved_remove": [
     "com.google.android.play.games",
@@ -418,5 +391,6 @@
     "com.google.android.youtube.tv"
   ],
   "review_scope_apk_bytes": 202642951,
-  "source_inventory_artifact": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926"
+  "source_inventory_artifact": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926",
+  "approval_note": "Historical measured APK candidates only. Inventory membership and measured size are not owner authorization to remove. The 33 IDs in owner_approved_remove record the owner's target-cleanup approval; approval is not technical clearance. Only the three IDs in remove_after_dependency_audit may enter isolated staging after exact static audit; three additional packages remain exact-device functional-test gated. All other approved targets require individual dependency/path/hash classification. Unapproved candidates remain in review_hold_not_approved_for_removal."
 }
