@@ -4,13 +4,40 @@
   "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
   "intent": "Owner explicitly approved removal intent for 33 named applications. This is authorization intent only, not a claim that all 33 are dependency-safe or staged. The current isolated staging allow-list remains limited to the three packages in remove_after_dependency_audit that pass exact static checks; iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio remain exact-device functional-test gated. Other approved packages require individual inventory/path/hash/dependency classification before staging. No approval authorizes flashing; original image remains untouched pending OEM-compatible signing and update verification.",
   "remove_after_dependency_audit": [
-    "com.netflix.ninja",
+    "com.google.android.play.games",
+    "com.google.android.videos",
     "com.amazon.amazonvideo.livingroom",
-    "com.google.android.youtube.tv"
+    "com.smartdevice.epopplayer",
+    "com.liskovsoft.leankeyboard",
+    "com.smartdevice.tvworkwithalexa",
+    "com.smartdevice.recommendation",
+    "com.netflix.ninja",
+    "com.mstar.netflixobserver",
+    "com.mediatek.partner.netflix",
+    "com.qjy.browser",
+    "com.security.SwaiotTV",
+    "com.Smartdevice.emanual",
+    "com.google.android.youtube.tv",
+    "com.smartdevice.acr.recommendation",
+    "com.sky.market",
+    "fusion.android.tv.demo",
+    "com.facebook.katana",
+    "com.android.dreams.basic",
+    "com.google.android.backdrop",
+    "com.android.htmlviewer",
+    "com.android.wallpaperbackup",
+    "com.android.printspooler",
+    "com.google.android.syncadapters.calendar",
+    "com.android.deskclock",
+    "com.google.android.tvrecommendations",
+    "com.google.android.tv.bugreportsender",
+    "com.google.android.feedback",
+    "com.google.android.sss.authbridge"
   ],
   "remove_after_functional_tests": [
-    "com.mstar.android.tv.disclaimercustomization",
+    "com.android.providers.userdictionary",
     "com.smartdevice.dtv.icast",
+    "com.mstar.android.tv.disclaimercustomization",
     "com.smartdevice.duplebluetooth"
   ],
   "disable_only": [
@@ -73,7 +100,9 @@
     "Any package with a direct static reference is blocked from staging removal; unresolved dynamic/native dependencies still require TV functional testing before a flashable release.",
     "Owner-approved removal intent covers six packages: the three in remove_after_dependency_audit may enter isolated staging only after a zero-reference static audit; iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio are additionally gated on exact-device functional tests before any staging deletion. Approval never authorizes production flashing.",
     "The stock Google TV / Android TV Launcher is already disabled by the owner and must remain disabled; do not re-enable it. Preserve its APK/system dependencies unless a separate removal audit proves safe. CleanYourTV (com.gathin.tvhome) is the selected primary HOME and must remain enabled with verified cold-boot/reboot auto-start; do not reset its configuration.",
-    "All functions and services required for boot, display, audio, remote control, network connectivity, Live TV/tuner, HDMI/CEC, USB, app installation and recovery must remain enabled. Do not disable critical framework, HAL, driver, boot, recovery, AVB or OEM services."
+    "All functions and services required for boot, display, audio, remote control, network connectivity, Live TV/tuner, HDMI/CEC, USB, app installation and recovery must remain enabled. Do not disable critical framework, HAL, driver, boot, recovery, AVB or OEM services.",
+    "Original Android TV Launcher is already disabled and must remain disabled; CleanYourTV (com.gathin.tvhome) remains enabled as primary HOME. Preserve CleanYourTV configuration and verify cold-boot/reboot auto-start.",
+    "All functions necessary for boot, display, sound, remote control, Wi-Fi/Bluetooth/Ethernet, HDMI/CEC, USB, Live TV/tuner, app installation and recovery must remain enabled. A package with unresolved dependency or functional risk must not be removed."
   ],
   "measured_apk_size_audit": {
     "source_workflow_run": 47889764926,
@@ -386,11 +415,37 @@
     "com.smartdevice.duplebluetooth"
   ],
   "review_scope_packages": [
-    "com.netflix.ninja",
+    "com.google.android.play.games",
+    "com.google.android.videos",
     "com.amazon.amazonvideo.livingroom",
-    "com.google.android.youtube.tv"
+    "com.smartdevice.epopplayer",
+    "com.liskovsoft.leankeyboard",
+    "com.smartdevice.tvworkwithalexa",
+    "com.smartdevice.recommendation",
+    "com.netflix.ninja",
+    "com.mstar.netflixobserver",
+    "com.mediatek.partner.netflix",
+    "com.qjy.browser",
+    "com.security.SwaiotTV",
+    "com.Smartdevice.emanual",
+    "com.google.android.youtube.tv",
+    "com.smartdevice.acr.recommendation",
+    "com.sky.market",
+    "fusion.android.tv.demo",
+    "com.facebook.katana",
+    "com.android.dreams.basic",
+    "com.google.android.backdrop",
+    "com.android.htmlviewer",
+    "com.android.wallpaperbackup",
+    "com.android.printspooler",
+    "com.google.android.syncadapters.calendar",
+    "com.android.deskclock",
+    "com.google.android.tvrecommendations",
+    "com.google.android.tv.bugreportsender",
+    "com.google.android.feedback",
+    "com.google.android.sss.authbridge"
   ],
-  "review_scope_apk_bytes": 202642951,
+  "review_scope_apk_bytes": 517165075,
   "source_inventory_artifact": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926",
-  "approval_note": "Historical measured APK candidates only. Inventory membership and measured size are not owner authorization to remove. The 33 IDs in owner_approved_remove record the owner's target-cleanup approval; approval is not technical clearance. Only the three IDs in remove_after_dependency_audit may enter isolated staging after exact static audit; three additional packages remain exact-device functional-test gated. All other approved targets require individual dependency/path/hash classification. Unapproved candidates remain in review_hold_not_approved_for_removal."
+  "approval_note": "Owner explicitly authorized cleanup of all 33 listed applications. 29 packages with pinned inventory records enter a fail-closed read-only system+vendor dependency scan and may be removed only from a disposable staging copy if the exact scan reports zero direct references and package/path/size/SHA-256 checks pass. Four packages remain exact-device functional-test gated: User Dictionary Provider, iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio. No production BIN/UPDATE, signing or flashing is authorized by this staging workflow. Original BIN/system and critical TV functions remain untouched."
 }
