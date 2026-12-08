@@ -92,7 +92,12 @@ jobs:
           assert 'elif [[ "$STAGING_GATE" != "CLEAN" ]]' in audit_workflow
           assert "expected_source =" in audit_workflow
           assert "filesystem_changes" in audit_workflow
-          assert audit_workflow.index("STAGING_GATE=") < audit_workflow.index('cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"')
+          stage_start=audit_workflow.index("- name: Stage approved APK removals in a copied system image")
+          stage_gate=audit_workflow.index('STAGING_GATE="$(python3 - "$SUMMARY"', stage_start)
+          blocked_branch=audit_workflow.index('if [[ "$STAGING_GATE" == "BLOCKED" ]]', stage_start)
+          stage_copy=audit_workflow.index('cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"', stage_start)
+          writable_mount=audit_workflow.index('mount -t ext4 -o loop,rw "$STAGED_SYSTEM"', stage_start)
+          assert stage_gate < blocked_branch < stage_copy < writable_mount
           print("PASS: direct references gate staging before copying or mounting a writable system image.")
           PY
       - name: Parse PowerShell scripts with AST parser
