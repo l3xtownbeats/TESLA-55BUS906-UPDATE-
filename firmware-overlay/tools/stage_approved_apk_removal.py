@@ -107,7 +107,15 @@ def main() -> int:
         raise RuntimeError("Dependency audit was not read-only")
 
     if args.verify_only:
+        verification_path = args.report_dir / "APK_REMOVAL_STAGE_VERIFICATION.json"
+        previous = json.loads(verification_path.read_text(encoding="utf-8")) if verification_path.is_file() else {}
         result = verify_stage(args.stage_root, manifest, approved, args.report_dir)
+        for key in ("removed_directories", "removed_apk_inventory", "source_apk_bytes", "staged_directory_bytes"):
+            if key in previous:
+                result[key] = previous[key]
+        verification_path.write_text(
+            json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+        )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
