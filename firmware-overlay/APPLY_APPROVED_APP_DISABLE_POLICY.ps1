@@ -11,7 +11,8 @@ $DisableBase = @()
 $NeverDisable = @(
     "com.google.android.tts",
     "com.google.android.marvin.talkback",
-    "com.google.android.katniss"
+    "com.google.android.katniss",
+    "com.android.dynsystem"
 )
 $DisableAfterSetup = @(
     "android.autoinstalls.config.SW",
