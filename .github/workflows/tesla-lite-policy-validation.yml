@@ -64,7 +64,9 @@ jobs:
           assert '$fingerprint -cne $expectedFingerprint' in script
           assert '$expectedFingerprint = "Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys"' in script
           assert 'Invoke-Adb @("shell","pm","disable-user"' in script
-          assert 'Invoke-Adb @("shell","pm","enable"' in script
+          assert 'Invoke-Adb @("shell","pm","enable"' not in script
+          assert "No package was enabled or restored." in script
+          assert "Rollback any package with:" in script
           diag=Path("firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1").read_text()
           assert 'pm list packages -u -f --user $user' in diag
           assert 'pm list packages -u -3 --user $user' in diag
