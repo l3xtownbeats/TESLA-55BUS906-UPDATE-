@@ -7,7 +7,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$DisableBase = @(
+$DisableBase = @()
+$NeverDisable = @(
     "com.google.android.tts",
     "com.google.android.marvin.talkback",
     "com.google.android.katniss"
@@ -80,6 +81,11 @@ function Get-PackageState {
     $enabled = Invoke-Adb @("shell","pm","list","packages","-e",$Package)
     if ($enabled -match ("package:" + [regex]::Escape($Package))) { return "ENABLED" }
     return "UNKNOWN"
+}
+
+foreach ($p in $NeverDisable) {
+    $state = Get-PackageState $p
+    Write-Host "PROTECTED (not disabled or restored)  $p  ($state)"
 }
 
 foreach ($p in $KeepEnabled) {
