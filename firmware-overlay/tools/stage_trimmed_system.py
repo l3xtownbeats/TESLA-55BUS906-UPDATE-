@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import struct
@@ -76,11 +77,43 @@ def pkg_from_aapt(apk: Path) -> str:
     return match.group(1)
 
 def safe_join(root: Path, relative: str) -> Path:
+    """Resolve a path inside an Android image, rebasing absolute image symlinks.
+
+    Android partition images commonly contain links such as /product -> /system/product.
+    Host Path.resolve() follows those links against the runner's real root and falsely
+    reports an escape. Resolve components inside the mounted image instead.
+    """
     rel = Path(relative)
     if rel.is_absolute() or ".." in rel.parts:
         raise RuntimeError(f"Unsafe manifest path: {relative}")
-    target = root / rel
-    if not target.resolve().is_relative_to(root.resolve()):
+    root_abs = root.absolute()
+    pending = list(rel.parts)
+    resolved = []
+    symlink_hops = 0
+    while pending:
+        component = pending.pop(0)
+        if component in ("", "."):
+            continue
+        if component == "..":
+            if not resolved:
+                raise RuntimeError(f"Path escapes filesystem root: {relative}")
+            resolved.pop()
+            continue
+        candidate = root_abs.joinpath(*resolved, component)
+        if candidate.is_symlink():
+            symlink_hops += 1
+            if symlink_hops > 40:
+                raise RuntimeError(f"Symlink loop while resolving image path: {relative}")
+            link_target = Path(os.readlink(candidate))
+            if link_target.is_absolute():
+                resolved = []
+                pending = list(link_target.parts[1:]) + pending
+            else:
+                pending = list(link_target.parts) + pending
+            continue
+        resolved.append(component)
+    target = root_abs.joinpath(*resolved)
+    if not target.is_relative_to(root_abs):
         raise RuntimeError(f"Path escapes filesystem root: {relative}")
     return target
 
@@ -98,6 +131,9 @@ def resolve_manifest_apk_path(mount: Path, system_root: Path, relative: str) -> 
     candidates = [safe_join(system_root, relative)]
     if rel.parts and rel.parts[0] == "system":
         candidates.append(safe_join(system_root, str(Path(*rel.parts[1:]))))
+    # Different inventory layouts can converge on the same target through
+    # Android absolute symlinks (e.g. product -> /system/product).
+    candidates = list(dict.fromkeys(candidates))
     existing = [candidate for candidate in candidates if candidate.is_file()]
     if len(existing) != 1:
         checked = ", ".join(str(candidate) for candidate in candidates)
