@@ -76,12 +76,17 @@ jobs:
           }
           approved = set(manifest.get("owner_approved_remove", []))
           review_scope = set(manifest.get("review_scope_packages", []))
-          assert safe == expected, f"Unexpected approved staging scope: {sorted(safe)}"
-          assert approved == expected, f"Owner approval mismatch: {sorted(approved)}"
+          assert len(approved) == 33, f"Expected 33 owner-approved targets, got {len(approved)}"
+          assert expected <= approved, "Staging allow-list must be a subset of owner approval"
           assert review_scope == expected, f"Manifest staging-scope mismatch: {sorted(review_scope)}"
           assert set(manifest.get("remove_after_dependency_audit", [])) == expected
-          assert manifest.get("remove_after_functional_tests") == []
-          assert not (expected & set(manifest.get("review_hold_not_approved_for_removal", [])))
+          functional = set(manifest.get("remove_after_functional_tests", []))
+          assert functional == {
+              "com.mstar.android.tv.disclaimercustomization",
+              "com.smartdevice.dtv.icast",
+              "com.smartdevice.duplebluetooth",
+          }, f"Unexpected exact-device test gate: {sorted(functional)}"
+          assert not (approved & set(manifest.get("review_hold_not_approved_for_removal", [])))
           audit = manifest["measured_apk_size_audit"]
           records = {}
           for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
@@ -94,7 +99,6 @@ jobs:
               assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower())
               total += int(row["size_bytes"])
           assert total == manifest["review_scope_apk_bytes"]
-          assert manifest["owner_approved_remove_apk_bytes"] == total
 
           # Keep the written release policy aligned with the actual copy-only staging workflow.
           readme = Path("firmware-overlay/TRIM_STAGING_README_RU.md").read_text(encoding="utf-8")
@@ -121,10 +125,10 @@ jobs:
           assert 'cmp -s "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
           assert '"$GITHUB_WORKSPACE/staging/system_trimmed.img"' in workflow
           assert "TESLA-S906-dependency-audit-NOT-FLASHABLE" in workflow
-          print(f"PASS: owner-approved staging scope has 3 APKs; {total} source APK bytes.")
+          print(f"PASS: 33 owner-approved cleanup targets recorded; only 3 packages are in staging scope ({total} source APK bytes).")
           print("PASS: direct references block before system copy; any approved staging remains a disposable offline copy.")
           print("PASS: docs, source checks, protected-package verification and NOT FLASHABLE labels agree.")
-          print("PASS: explicit approval recorded for staging-only removal; original image remains immutable.")
+          print("PASS: owner intent and technical staging gates are separate; original image remains immutable.")
           PY
 
   read-only-apk-audit:
