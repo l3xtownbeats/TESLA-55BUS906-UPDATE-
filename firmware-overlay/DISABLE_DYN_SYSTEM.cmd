@@ -1,25 +1,7 @@
 @echo off
 setlocal
-where adb >nul 2>nul
-if errorlevel 1 (
-  echo ERROR: Android Platform Tools adb.exe not found in PATH.
-  exit /b 1
-)
-echo Connected Android TV must have USB debugging enabled.
-adb devices
-echo.
-adb shell pm path com.android.dynsystem
-if errorlevel 1 (
-  echo ERROR: com.android.dynsystem is not available on the connected device.
-  exit /b 2
-)
-adb shell pm disable-user --user 0 com.android.dynsystem
-if errorlevel 1 (
-  echo ERROR: Package Manager could not disable com.android.dynsystem.
-  exit /b 3
-)
-echo.
-echo Verification:
-adb shell pm list packages -d | findstr /i "com.android.dynsystem"
-echo.
-echo Dynamic System Updates was disabled for user 0. This is reversible.
+echo BLOCKED: com.android.dynsystem is a protected Android Dynamic System Updates component.
+echo This legacy helper is intentionally disabled for TESLA S906 LITE MAX.
+echo Do not disable or remove this package: update and recovery dependencies have not been proven absent.
+echo No ADB command was executed. No device state was changed.
+exit /b 2
