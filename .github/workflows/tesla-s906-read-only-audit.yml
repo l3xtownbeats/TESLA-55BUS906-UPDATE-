@@ -256,15 +256,42 @@ jobs:
           SOURCE_SYSTEM="$WORK/logical/system.img"
           SUMMARY="$WORK/report/trim/TRIM_SUMMARY.json"
 
-          # Direct references are a normal release blocker, not a workflow crash.
-          # In this case do not copy, mount writable, or modify any system image.
-          if python3 - "$SUMMARY" <<'PY'
+          # Fail-closed three-state gate: BLOCKED, CLEAN, or hard ERROR.
+          # Invalid/missing JSON, wrong source image, mutations, or inconsistent counts must stop here.
+          STAGING_GATE="$(python3 - "$SUMMARY" <<'PY'
           import json, sys
+          expected_source = "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd"
+          expected_packages = {
+              "com.netflix.ninja",
+              "com.amazon.amazonvideo.livingroom",
+              "com.google.android.youtube.tv",
+          }
           with open(sys.argv[1], encoding="utf-8") as stream:
               data = json.load(stream)
-          raise SystemExit(0 if data.get("reference_blocked_packages") else 1)
+          if data.get("mode") != "READ_ONLY_AUDIT_ONLY":
+              raise SystemExit("FATAL: wrong audit mode")
+          if data.get("source_bin_sha256_expected") != expected_source:
+              raise SystemExit("FATAL: source BIN hash mismatch")
+          if data.get("review_scope_packages") != sorted(expected_packages):
+              raise SystemExit("FATAL: review scope mismatch")
+          if data.get("filesystem_changes") is not False or data.get("removed_package_count") != 0:
+              raise SystemExit("FATAL: dependency scan was not read-only")
+          blocked = data.get("reference_blocked_packages")
+          direct_count = data.get("direct_package_references")
+          if not isinstance(blocked, list) or not isinstance(direct_count, int) or direct_count < 0:
+              raise SystemExit("FATAL: missing or malformed reference fields")
+          if blocked:
+              if data.get("status") != "BLOCKED_REFERENCES_FOUND" or direct_count < 1:
+                  raise SystemExit("FATAL: inconsistent blocked-reference summary")
+              print("BLOCKED")
+          elif direct_count == 0 and data.get("status") == "AUDIT_COMPLETE_NO_FILES_CHANGED":
+              print("CLEAN")
+          else:
+              raise SystemExit("FATAL: audit summary is neither a verified BLOCKED nor CLEAN result")
           PY
-          then
+          )"
+          echo "Dependency staging gate: $STAGING_GATE"
+          if [[ "$STAGING_GATE" == "BLOCKED" ]]; then
             echo "staging_status=blocked_by_direct_references" >> "$GITHUB_OUTPUT"
             mkdir -p "$GITHUB_WORKSPACE/trim-reports"
             python3 - "$SUMMARY" "$GITHUB_WORKSPACE/trim-reports/TRIM_STAGING_BLOCKED.json" <<'PY'
@@ -276,8 +303,8 @@ jobs:
               "staging_performed": False,
               "source_system_modified": False,
               "staged_system_created": False,
-              "blocked_packages": scan.get("reference_blocked_packages", []),
-              "direct_reference_count": scan.get("direct_package_references", 0),
+              "blocked_packages": scan["reference_blocked_packages"],
+              "direct_reference_count": scan["direct_package_references"],
               "next_action": "Review OEM hotkey/Netflix configuration references and repeat the read-only scan. Do not remove APK directories."
           }
           with open(sys.argv[2], "w", encoding="utf-8") as stream:
@@ -289,9 +316,12 @@ jobs:
             printf '%s\n' "No system image was copied or changed because direct references were detected." \
               > "$GITHUB_WORKSPACE/trim-reports/TRIM_STAGING_BLOCKED.txt"
             exit 0
+          elif [[ "$STAGING_GATE" != "CLEAN" ]]; then
+            echo "FATAL: invalid staging gate state '$STAGING_GATE'; no image copy permitted." >&2
+            exit 7
           fi
 
-          # Only a clean static scan can reach this disposable-copy experiment.
+# Only a clean static scan can reach this disposable-copy experiment.
           STAGED_SYSTEM="$WORK/staging/system_trimmed.img"
           mkdir -p "$WORK/staging" "$MOUNT/stage" "$GITHUB_WORKSPACE/staging"
           cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"
