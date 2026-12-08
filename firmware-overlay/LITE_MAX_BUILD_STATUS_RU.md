@@ -2,7 +2,7 @@
 
 Дата: 2026-12-08  
 Ветка: lite-firmware-audit  
-Последний commit provisioning bundle: 7764405ff2e20578821b191be566cacb77612f89  
+Последний commit тестов provisioning: f273600b9cd645ff26c7f7a636ce388e17edcc90  
 Исходный BIN SHA-256: 7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd
 
 ## Выполнено в этом цикле
@@ -22,7 +22,7 @@
 
 ## Проверки — PASS
 
-- 7/7 Python regression tests: PASS.
+- 10/10 Python regression tests: PASS (включая тесты обратимого управления пакетами и защиту core services).
 - PowerShell AST parse: PASS.
 - install-mode validator: PASS.
 - GitHub Actions workflow YAML validation: PASS.
@@ -34,10 +34,10 @@
 ## Артефакт
 
 Имя: TESLA-S906-LITE-MAX-provisioning-NOT-FLASHABLE  
-Artifact ID: 16154777692  
-Размер загруженного artifact ZIP: 12,648 bytes  
-SHA-256 digest загруженного artifact ZIP: 6b7104862cbac60c10a59e452330ab3ae1cddd844bac033f96a899c19f01f9d1  
-Workflow run: https://github.com/l3xtownbeats/TESLA-55BUS906-UPDATE-/actions/runs/48033368554
+Artifact ID: 16154949498  
+Размер загруженного artifact ZIP: 12,649 bytes  
+SHA-256 digest загруженного artifact ZIP: aff200a5df8c3ac1e786c779ce264954f77db7c6a32ed50d07f1ec1a1c4198c9  
+Workflow run: https://github.com/l3xtownbeats/TESLA-55BUS906-UPDATE-/actions/runs/48033787237
 
 Состав: безопасный post-boot ADB helper для animation scales, обратимый helper управления состоянием отдельных пакетов, JSON политики, инструкция и контракт режимов установки.
 
