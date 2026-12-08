@@ -27,10 +27,10 @@ def load_approved(manifest_path: Path, scope_path: Path) -> tuple[dict, set[str]
     }
     if not approved:
         raise RuntimeError("Approved removal scope is empty")
-    if approved != set(manifest.get("owner_approved_remove", [])):
-        raise RuntimeError("Scope file does not exactly match owner_approved_remove")
+    if not approved.issubset(set(manifest.get("owner_approved_remove", []))):
+        raise RuntimeError("Scope file contains a package without owner approval")
     if approved != set(manifest.get("remove_after_dependency_audit", [])):
-        raise RuntimeError("Scope file does not exactly match remove_after_dependency_audit")
+        raise RuntimeError("Scope file must exactly match the dependency-audit staging tier")
     if approved & set(manifest.get("review_hold_not_approved_for_removal", [])):
         raise RuntimeError("An approved package is still present in review_hold_not_approved_for_removal")
     return manifest, approved
