@@ -788,3 +788,69 @@ OMX.google.* обычно обозначает reference/software codec implemen
 5. Проверять OpenCL/CUDA/USB/camera availability отдельно через соответствующие Android services/HAL и read-only system enumeration; не делать выводов о физическом отсутствии оборудования по пустому экрану AIDA64.
 
 Все данные раздела получены из описания пользовательских экранов AIDA64. Полные исходные списки extensions/codecs и runtime playback logs пока не представлены. Никакие приложения, codecs, системные библиотеки, прошивка, GPU driver или настройки телевизора не изменялись.
+
+
+## 19. AIDA64 — точные OMX video decoder components и MIME types (2026-12-08)
+
+Пользователь передал буквальный список видео OMX-компонентов и MIME types. Ниже он зафиксирован как owner-reported inventory диагностического приложения; это ещё не независимая проверка через Android MediaCodecList и не тест реального воспроизведения.
+
+### 19.1. Перечисленные decoder components
+
+**OMX.MS.*:**
+- `OMX.MS.H263.Decoder`
+- `OMX.MS.HEVC.Decoder`
+- `OMX.MS.MJPG.Decoder`
+- `OMX.MS.MPEG2.Decoder`
+- `OMX.MS.M4V.Decoder`
+- `OMX.MS.VC1.Decoder`
+- `OMX.MS.VP8.Decoder`
+- `OMX.MS.VP9.Decoder`
+- `OMX.MS.WMV3.Decoder`
+
+**OMX.google.*:**
+- `OMX.google.h264.decoder`
+- `OMX.google.h263.decoder`
+- `OMX.google.hevc.decoder`
+- `OMX.google.mpeg4.decoder`
+- `OMX.google.vp8.decoder`
+- `OMX.google.vp9.decoder`
+
+**OMX.google.* encoders:**
+- `OMX.google.h264.encoder`
+- `OMX.google.h263.encoder`
+- `OMX.google.mpeg4.encoder`
+- `OMX.google.vp8.encoder`
+
+В переданном точном перечне отсутствует компонент с именем `OMX.MS.H264.Decoder`; H.264/AVC представлен компонентом `OMX.google.h264.decoder`. Это важно: по этому списку нельзя приписывать AVC аппаратному OMX.MS decoder. При этом окончательный вывод о hardware/software роли каждого компонента требует чтения `MediaCodecInfo.isHardwareAccelerated`, `isSoftwareOnly`, `isVendor` и метаданных реализации — одного namespace недостаточно.
+
+### 19.2. MIME types, переданные отдельно
+
+Указаны следующие MIME strings (с сохранением исходных написаний):
+- `video/3gpp`
+- `video/hevc`
+- `video/x-motion-jpeg`
+- `video/mpeg2`
+- `video/mp4v-es`
+- `video/VC1`
+- `video/x-vnd.on2.vp8`
+- `video/x-vnd.on2.vp9`
+- `video/x-ms-wmv`
+- `video/avc`
+
+В сообщении MIME types повторяются в нескольких группах. Поскольку границы групп/сопоставление каждой строки с конкретным OMX component не обозначены, журнал сохраняет перечень уникальных значений, но не строит неподтверждённую таблицу «component → MIME». Регистр в `video/VC1` сохранён как передан; фактическое значение Android MIME следует сверить с выводом API.
+
+### 19.3. Что можно и нельзя заключить
+
+- Список показывает, что диагностическое приложение отображает vendor-prefixed и Google-prefixed video codec components, включая HEVC, VP8, VP9, MPEG-2, MPEG-4 Visual, VC-1, WMV3, MJPEG, H.263 и AVC.
+- Наличие `OMX.google.*` decoder/encoder components обычно согласуется с software/reference implementation, но точный статус конкретного компонента следует получить из Android codec API.
+- Наличие `OMX.MS.*` не является само по себе доказательством аппаратного декодирования; требуется проверка flags и фактического backend.
+- В этом уточнённом буквальном перечне **нет AV1 component и нет MIME `video/av01`**. Поэтому AV1 decode на основании именно этого списка не подтверждается. Ранее упомянутый AV1 MIME остаётся отдельным неподтверждённым наблюдением из более раннего описания; его нельзя объединять с этим перечнем как подтверждённую способность.
+- Даже подтверждённый hardware decoder не доказывает поддержку любого 4K, 10-bit, HDR, профиля или frame rate. Нужны CodecProfileLevel, VideoCapabilities, color formats, bit depth/chroma, performance points и реальные тестовые потоки.
+- Имена `OMX.MS.M4V.Decoder` / `OMX.google.mpeg4.decoder` и MIME `video/mp4v-es` относятся к MPEG-4 Visual codec family; это не равнозначно контейнеру MP4.
+- MIME `video/3gpp` обычно ассоциируется с H.263/3GPP media, но без component-to-MIME mapping нельзя утверждать, какой именно decoder объявляет его в данной сборке.
+
+### 19.4. Следующая read-only проверка
+
+Получить из работающей Android-системы полный вывод `MediaCodecList` / `MediaCodecInfo` для каждого компонента: supportedTypes, encoder flag, hardware/software/vendor flags, profileLevels, VideoCapabilities (width/height ranges и alignment, frame-rate ranges), color formats и performance points. Затем выполнить контролируемое воспроизведение AVC, HEVC, VP8, VP9 и остальных реально объявленных форматов с логированием decoder selection, dropped frames, температуры и синхронизации аудио/видео. Не устанавливать дополнительные codec packs и не заменять vendor codec libraries на основании этого списка.
+
+Никакие настройки, приложения, системные файлы, codecs, драйверы или разделы прошивки не изменялись.
