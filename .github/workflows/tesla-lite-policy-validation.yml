@@ -11,6 +11,7 @@ on:
       - 'firmware-overlay/tools/validate_install_modes.py'
       - 'firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1'
       - 'firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY_RU.md'
+      - '.github/workflows/tesla-s906-read-only-audit.yml'
       - '.github/workflows/tesla-lite-policy-validation.yml'
   workflow_dispatch:
 
@@ -31,6 +32,7 @@ jobs:
             firmware-overlay/install-mode-policy.json
             firmware-overlay/tools/validate_install_modes.py
             firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1
+            .github/workflows/tesla-s906-read-only-audit.yml
           sparse-checkout-cone-mode: false
       - name: Validate reversible package policy and dual install-mode contract
         shell: bash
@@ -73,6 +75,12 @@ jobs:
               assert marker.lower() in modes.lower(), marker
           print("PASS: 7 reversible disables; 2 backup transports kept enabled; all APK payloads preserved.")
           print("PASS: dual install-mode contract validated. No firmware image is produced.")
+          audit_workflow=Path(".github/workflows/tesla-s906-read-only-audit.yml").read_text()
+          assert "reference_blocked_packages" in audit_workflow
+          assert "TRIM_STAGING_BLOCKED.json" in audit_workflow
+          assert "staging_status=blocked_by_direct_references" in audit_workflow
+          assert audit_workflow.index("reference_blocked_packages") < audit_workflow.index('cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"')
+          print("PASS: direct references gate staging before copying or mounting a writable system image.")
           PY
       - name: Parse PowerShell scripts with AST parser
         shell: pwsh
