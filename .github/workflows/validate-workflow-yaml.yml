@@ -17,9 +17,11 @@ jobs:
   yaml-parse:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout workflow definitions only
         uses: actions/checkout@v4
         with:
+          fetch-depth: 1
+          filter: blob:none
           sparse-checkout: |
             .github/workflows
           sparse-checkout-cone-mode: true
