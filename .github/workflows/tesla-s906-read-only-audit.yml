@@ -112,11 +112,16 @@ jobs:
           assert "трёх APK" in gate
           assert 'sudo python3 firmware-overlay/tools/stage_trimmed_system.py' in workflow
           assert 'mount -t ext4 -o loop,ro,noload "$SYSTEM"' in workflow
+          assert "reference_blocked_packages" in workflow
+          assert "TRIM_STAGING_BLOCKED.json" in workflow
+          assert "staging_status=blocked_by_direct_references" in workflow
+          assert workflow.index("reference_blocked_packages") < workflow.index('cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"')
           assert 'cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
           assert 'cmp -s "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
           assert '"$GITHUB_WORKSPACE/staging/system_trimmed.img"' in workflow
+          assert "TESLA-S906-dependency-audit-NOT-FLASHABLE" in workflow
           print(f"PASS: owner-approved staging scope has 3 APKs; {total} source APK bytes.")
-          print("PASS: original system image is immutable; only an offline copy can be staged.")
+          print("PASS: direct references block before system copy; any approved staging remains a disposable offline copy.")
           print("PASS: docs, source checks, protected-package verification and NOT FLASHABLE labels agree.")
           print("PASS: explicit approval recorded for staging-only removal; original image remains immutable.")
           PY
