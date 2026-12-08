@@ -185,11 +185,14 @@ jobs:
           sudo mount -t ext4 -o loop,ro,noload "$SYSTEM" "$MOUNT/system"
           sudo mount -t ext4 -o loop,ro,noload "$VENDOR" "$MOUNT/vendor"
           trap 'sudo umount "$MOUNT/vendor" 2>/dev/null || true; sudo umount "$MOUNT/system" 2>/dev/null || true' EXIT
-          python3 firmware-overlay/tools/stage_trimmed_system.py \
+          # The source mounts are read-only; run the scanner as root so root-owned init/config
+          # files are included rather than silently skipped or causing a false audit failure.
+          sudo python3 firmware-overlay/tools/stage_trimmed_system.py \
             --mount "$MOUNT" \
             --manifest firmware-overlay/apk-cleanup-manifest.json \
             --review-scope firmware-overlay/trim-safe-package-ids.txt \
             --report-dir "$WORK/report/trim"
+          sudo chown -R "$(id -u):$(id -g)" "$WORK/report/trim"
           sudo umount "$MOUNT/vendor"
           sudo umount "$MOUNT/system"
           trap - EXIT
