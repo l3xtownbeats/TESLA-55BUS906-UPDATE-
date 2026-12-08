@@ -109,7 +109,7 @@ class AndroidAbsoluteSymlinkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "system"
             root.mkdir()
-            (root / "outside").symlink_to("/etc")
+            (root / "outside").symlink_to("../../etc")
             with self.assertRaises(RuntimeError):
                 MODULE.safe_join(root, "outside/passwd")
 
