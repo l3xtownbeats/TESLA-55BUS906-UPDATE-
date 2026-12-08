@@ -29,6 +29,8 @@ jobs:
             firmware-overlay/tools/test_lite_provisioning.py
             firmware-overlay/install-mode-policy.json
             firmware-overlay/tools/validate_install_modes.py
+            firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1
+            firmware-overlay/app-disable-policy.json
             firmware-overlay/INSTALLATION_MODES_RU.md
           sparse-checkout-cone-mode: false
 
@@ -64,6 +66,8 @@ jobs:
           set -euo pipefail
           mkdir -p package
           cp firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1 package/
+          cp firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1 package/
+          cp firmware-overlay/app-disable-policy.json package/
           cp firmware-overlay/LITE_PROVISIONING_README_RU.md package/README_RU.md
           cp firmware-overlay/install-mode-policy.json package/
           cp firmware-overlay/INSTALLATION_MODES_RU.md package/
