@@ -321,7 +321,7 @@ jobs:
             exit 7
           fi
 
-# Only a clean static scan can reach this disposable-copy experiment.
+          # Only a clean static scan can reach this disposable-copy experiment.
           STAGED_SYSTEM="$WORK/staging/system_trimmed.img"
           mkdir -p "$WORK/staging" "$MOUNT/stage" "$GITHUB_WORKSPACE/staging"
           cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"
