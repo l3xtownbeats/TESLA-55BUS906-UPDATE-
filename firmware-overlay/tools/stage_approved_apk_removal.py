@@ -114,7 +114,7 @@ def main() -> int:
             if key in previous:
                 result[key] = previous[key]
         verification_path.write_text(
-            json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+            json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
