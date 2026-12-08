@@ -54,3 +54,12 @@ Workflow run: https://github.com/l3xtownbeats/TESLA-55BUS906-UPDATE-/actions/run
 Штатный MStar update script удаляет GPT, пересоздаёт userdata и стирает userdata; он не подходит для обновления поверх системы с сохранением данных. Для модифицированного logical system/super не подтверждены OEM-подписывание и принятие payload текущей цепочкой Secure Boot/AVB/update verifier. OEM private signing key или подтверждённый официальный custom signing path не обнаружен. Также нет подтверждённого recovery/rollback на запасной плате той же ревизии.
 
 Поэтому выпуск flashable BIN остаётся NO-GO. Обходить подпись, Secure Boot, AVB или rollback protection нельзя. До появления официального подписывающего/обновляющего пути нельзя честно назвать этот артефакт обновлённой прошивкой.
+
+
+## Дополнительное исправление безопасности — 2026-12-08
+
+При повторной проверке дерева проекта обнаружены два устаревших helper-файла, которые могли отключить `com.android.dynsystem` без проверки модели и без явного подтверждения:
+- `firmware-overlay/DISABLE_DYN_SYSTEM.sh`
+- `firmware-overlay/DISABLE_DYN_SYSTEM.cmd`
+
+Это противоречило политике защиты системных компонентов. Оба файла переведены в fail-closed режим: теперь они выводят BLOCKED и завершаются с кодом 2, не вызывая ADB и не меняя состояние устройства. Компонент Dynamic System Updates оставлен защищённым. Это исправление исходников; на телевизоре команды не запускались.
