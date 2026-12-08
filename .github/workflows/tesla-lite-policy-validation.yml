@@ -64,3 +64,18 @@ jobs:
           print("PASS: 7 reversible disables; 2 backup transports kept enabled; all APK payloads preserved.")
           print("PASS: dual install-mode contract validated. No firmware image is produced.")
           PY
+      - name: Parse ADB policy with PowerShell AST parser
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            exit 1
+          }
+          Write-Host "PASS: ADB policy PowerShell syntax parsed without errors."
