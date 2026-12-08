@@ -396,3 +396,84 @@ PQ/AQ, EDID, TCON, NVRAM, параметры панели и заводскую 
 5. Уникальный Vulkan device UUID в публичный журнал не переносится.
 
 **Следующий read-only этап:** получить из AIDA64 полный экран Vulkan (API/driver version, vendor/device properties, device type, extensions, memory heaps/types) и, если будет доступен ADB, сопоставить с системными GPU driver libraries. Не заменять Mali userspace, EGL/GLES/Vulkan loader или vendor GPU driver на основании одних лимитов.
+
+
+## 15. Расширенные Vulkan limits AIDA64 — descriptors, vertex/tessellation/geometry/fragment (2026-12-08)
+
+Пользователь передал дополнительные значения Vulkan limits из AIDA64 для обнаруженного устройства Mali-G52. Значения фиксируются как **снимок диагностического приложения**, а не как независимо проверенные возможности активного Vulkan device.
+
+### 15.1. Descriptor limits
+
+Сообщённые значения:
+
+| Vulkan limit | Значение |
+|---|---:|
+| Max per-stage descriptor uniform buffers | 12 |
+| Max per-stage descriptor storage buffers | 35 |
+| Max per-stage descriptor sampled images | 16 |
+| Max per-stage descriptor storage images | 8 |
+| Max per-stage descriptor input attachments | 4 |
+| Max per-stage resources | 83 |
+| Max descriptor set samplers | 768 |
+| Max descriptor set uniform buffers | 72 |
+| Max descriptor set dynamic uniform buffers | 8 |
+| Max descriptor set storage buffers | 210 |
+| Max descriptor set dynamic storage buffers | 4 |
+| Max descriptor set sampled images | 96 |
+| Max descriptor set storage images | 48 |
+| Max descriptor set input attachments | 4 |
+
+Это лимиты Vulkan на ресурсы в shader stage и descriptor-set layout. Их нельзя напрямую трактовать как число одновременно используемых текстур/буферов в любой игре: фактическая схема зависит от pipeline layout, descriptor bindings, stage visibility, allocation и возможностей конкретного приложения. Значение 83 resources — отдельный совокупный лимит, а не число дополнительных ресурсов сверх перечисленных категорий.
+
+### 15.2. Vertex input/output
+
+| Vulkan limit | Значение |
+|---|---:|
+| Max vertex input attributes | 16 |
+| Max vertex input bindings | 16 |
+| Max vertex input attribute offset | 2,047 bytes |
+| Max vertex input binding stride | 2,048 bytes |
+| Max vertex output components | 128 |
+
+Эти значения ограничивают описание vertex input и объём выходных компонентов vertex shader. Они не показывают число вычислительных блоков GPU, частоту, fill rate или игровую производительность.
+
+### 15.3. Tessellation, geometry и fragment shader limits
+
+| Vulkan limit | Значение |
+|---|---:|
+| Max tessellation generation level | 64 |
+| Max tessellation patch size | 32 |
+| Max tessellation control per-vertex input components | 128 |
+| Max tessellation control per-vertex output components | 128 |
+| Max tessellation control per-patch output components | 120 |
+| Max tessellation control total output components | 4,096 |
+| Max tessellation evaluation input components | 128 |
+| Max tessellation evaluation output components | 128 |
+| Max geometry shader invocations | 32 |
+| Max geometry input components | 64 |
+| Max geometry output components | 128 |
+| Max geometry output vertices | 256 |
+| Max geometry total output components | 1,024 |
+| Max fragment input components | 128 |
+| Max fragment output attachments | 8 |
+| Max fragment combined output resources | 51 |
+
+Наличие числовых значений в таблице limits само по себе **не доказывает**, что соответствующая функция включена и доступна приложению. Для tessellation shader и geometry shader нужно отдельно проверить VkPhysicalDeviceFeatures (в частности, tessellationShader и geometryShader) либо соответствующие feature structs при использовании Vulkan 1.1+; также важны API version, extension/core support и успешное создание pipeline. Не делать вывод о включённой тесселяции или geometry shader только по ненулевым limits.
+
+### 15.4. Исправления прежней интерпретации
+
+1. **Vulkan не гарантирует более высокую производительность, чем OpenGL ES.** Vulkan предоставляет более явное управление ресурсами и синхронизацией и может снизить CPU overhead в подходящем движке, но результат зависит от игры, драйвера, GPU-нагрузки и качества реализации. На данном телевизоре нельзя обещать прирост FPS без A/B-тестов одного и того же приложения/сцены.
+2. **1,724,548 КБ не подтверждает, что система выделила GPU 1.65 ГБ RAM.** Это приблизительно 1.64 GiB в двоичном пересчёте, но без VkPhysicalDeviceMemoryProperties и, где доступно, heap budget неизвестно, что именно показывает AIDA64: размер heap, доступный диапазон или агрегированную память. Нельзя называть это ни выделенной VRAM, ни фактически занятой GPU памятью.
+3. **Mali-G52 — интегрированный GPU с общей системной памятью**, однако фактическое распределение может включать CMA, reserved/carveout области и несколько Vulkan memory heaps. Нужны heap sizes, flags, memory type flags и budget/usage для корректного описания.
+4. **Набор limits не определяет класс производительности GPU.** По числам descriptor/vertex/tessellation/geometry нельзя надёжно классифицировать чип как бюджетный дискретный или сравнивать его с конкретной видеокартой. Для оценки нужны точная конфигурация Mali-G52, драйвер, частоты, sustained clocks, thermal state, память/пропускная способность и воспроизводимые графические тесты.
+5. **Размеры изображений — API limits, а не гарантия аллокации.** Реальная поддержка конкретного формата и комбинации usage flags проверяется через Vulkan format properties и успешное создание ресурса.
+
+### 15.5. Безопасный план дальнейшей проверки
+
+- Снять VkPhysicalDeviceProperties полностью: apiVersion, driverVersion, vendorID, deviceID, deviceName, pipelineCacheUUID и limits.
+- Получить VkPhysicalDeviceFeatures / VkPhysicalDeviceFeatures2 и список device extensions; отдельно подтвердить tessellation, geometry shader и другие функции.
+- Получить VkPhysicalDeviceMemoryProperties: все memory heaps, heap flags, memory types и их property flags; если доступно — VK_EXT_memory_budget (heap budget/usage).
+- Сопоставить результаты с активным Vulkan loader и vendor driver; не подменять драйверы и не менять системные библиотеки ради новых API tokens.
+- Для практической оценки провести одинаковые повторяемые тесты GLES/Vulkan с фиксацией FPS/frame time, разрешения, температуры и частот после прогрева.
+
+Все перечисленные данные остаются owner-reported. UUID GPU и другие уникальные идентификаторы устройства в публичный журнал не включать. Никакие настройки, разделы, драйверы или файлы телевизора не изменялись.
