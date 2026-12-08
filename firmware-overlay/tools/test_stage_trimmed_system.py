@@ -93,6 +93,36 @@ class ManifestPathResolutionTests(unittest.TestCase):
                 )
 
 
+class AndroidAbsoluteSymlinkTests(unittest.TestCase):
+    def test_absolute_android_symlink_is_rebased_inside_image(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "system"
+            target = root / "system" / "product" / "app" / "Example" / "Example.apk"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"apk")
+            (root / "product").symlink_to("/system/product")
+            resolved = MODULE.safe_join(root, "product/app/Example/Example.apk")
+            self.assertEqual(resolved, target)
+            self.assertTrue(resolved.is_file())
+
+    def test_symlink_escape_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "system"
+            root.mkdir()
+            (root / "outside").symlink_to("/etc")
+            with self.assertRaises(RuntimeError):
+                MODULE.safe_join(root, "outside/passwd")
+
+    def test_symlink_loop_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "system"
+            root.mkdir()
+            (root / "a").symlink_to("b")
+            (root / "b").symlink_to("a")
+            with self.assertRaises(RuntimeError):
+                MODULE.safe_join(root, "a/file")
+
+
 class ReportFormattingTests(unittest.TestCase):
     def test_report_uses_actual_newline_separators(self):
         self.assertEqual(
