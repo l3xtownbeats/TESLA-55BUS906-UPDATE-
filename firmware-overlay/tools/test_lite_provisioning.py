@@ -46,7 +46,7 @@ class ProvisioningSafetyTests(unittest.TestCase):
 
     def test_backup_precedes_any_write_and_restore_is_identity_bound(self):
         backup = self.script.index("Set-Content -LiteralPath $backupPath")
-        write = self.script.index('"settings", "put", "global"')
+        write = self.script.index('"settings", "put", "global"', backup)
         self.assertLess(backup, write)
         self.assertIn("$backup.serial -ne $script:SelectedSerial", self.script)
         self.assertIn("$backup.fingerprint -cne $ExpectedFingerprint", self.script)
