@@ -23,8 +23,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout policy sources (blobless sparse)
+        uses: actions/checkout@v4
         with:
+          fetch-depth: 1
+          filter: blob:none
           sparse-checkout: |
             firmware-overlay/app-disable-policy.json
             firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1
