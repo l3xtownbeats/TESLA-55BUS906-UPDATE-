@@ -32,10 +32,11 @@ jobs:
   validate-policy:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout policy sources
+      - name: Checkout policy sources (blobless sparse)
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          filter: blob:none
           sparse-checkout: |
             firmware-overlay/install-mode-policy.json
             firmware-overlay/INSTALLATION_MODES_RU.md
