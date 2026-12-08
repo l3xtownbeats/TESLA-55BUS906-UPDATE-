@@ -1,6 +1,6 @@
-# Read-only review scope only. These package IDs are reported absent from the live TV.
-# This file selects APKs for static dependency inspection; it does NOT authorize firmware deletion.
-# Physical APK removal remains disabled pending explicit release approval, dependency audit and device tests.
+# Owner-approved staging-only removal scope. User reports these apps are already absent from the live TV.
+# Remove only from a copied system image after static dependency scan passes; never alter the source image.
+# This approval does NOT authorize flashing or bypass OEM signing / update verification.
 com.netflix.ninja
 com.amazon.amazonvideo.livingroom
 com.google.android.youtube.tv
