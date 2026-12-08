@@ -88,5 +88,14 @@
     "update_mode_userdata_preservation": false,
     "clean_mode_userdata_only_erase": false,
     "full_functional_test_on_identical_spare_board": false
+  },
+  "project_scope": {
+    "name": "TESLA S906 LITE MAX firmware update",
+    "base_firmware": "MstarUpgrade_no_tvcertificatetvconfig_20220601.bin",
+    "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
+    "memc_development": "out_of_scope_by_owner_instruction",
+    "priority": "prepare_a firmware update derived only from the verified original TESLA S906 base while preserving hardware-specific TV functions and user data",
+    "allowed_work_before_release_gates": "read-only analysis, reversible userspace provisioning, offline build/test artifacts explicitly marked NOT FLASHABLE",
+    "prohibited": "do not modify boot chain, AVB trust, factory calibration, panel/PQ/AQ, tuner, HDMI/CEC, DRM, codecs, Wi-Fi/Bluetooth, or userdata; do not generate or label an unsigned image as flashable"
   }
 }
