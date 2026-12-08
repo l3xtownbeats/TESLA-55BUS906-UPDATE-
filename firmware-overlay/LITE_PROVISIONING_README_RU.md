@@ -38,6 +38,18 @@
 
 Восстановление разрешается только на том же ADB serial и при совпадающем fingerprint.
 
+## Дополнительный обратимый контроль пакетов (отдельный запуск)
+
+В комплект также входит APPLY_APPROVED_APP_DISABLE_POLICY.ps1 и app-disable-policy.json. Это не удаление APK и не изменение прошивки: скрипт может только обратимо отключать отдельные пользовательские пакеты через Android Package Manager.
+
+- Без -Apply выполняется только dry-run.
+- Partner Auto Install / Google Partner Setup / One Time Initializer доступны только с явным флагом -ConfirmInitialSetupComplete.
+- SpeedChannels доступен только с -ConfirmLiveTvPassed после фактической проверки Live TV, тюнера, списка каналов, EPG и воспроизведения.
+- Ни один пакет не удаляется физически; откат выполняется командой pm enable PACKAGE_ID.
+- Katniss, TTS, TalkBack, dynsystem и backup transports остаются защищёнными.
+
+Не передавать эти флаги, если соответствующие условия ещё не выполнены. Скрипт не возвращает и не переустанавливает удалённые приложения.
+
 ## Границы
 
 - По умолчанию ничего не меняется: без -Apply выполняется только проверка.
