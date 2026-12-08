@@ -1,0 +1,81 @@
+name: TESLA S906 Lite post-boot provisioning package
+
+on:
+  push:
+    branches:
+      - lite-firmware-audit
+    paths:
+      - 'firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1'
+      - 'firmware-overlay/LITE_PROVISIONING_README_RU.md'
+      - 'firmware-overlay/tools/test_lite_provisioning.py'
+      - '.github/workflows/tesla-lite-provisioning-package.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout provisioning sources
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1
+            firmware-overlay/LITE_PROVISIONING_README_RU.md
+            firmware-overlay/tools/test_lite_provisioning.py
+            firmware-overlay/install-mode-policy.json
+            firmware-overlay/INSTALLATION_MODES_RU.md
+          sparse-checkout-cone-mode: false
+
+      - name: Run static safety regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest -v firmware-overlay/tools/test_lite_provisioning.py
+          python3 -m py_compile firmware-overlay/tools/test_lite_provisioning.py
+
+      - name: Parse PowerShell syntax
+        shell: pwsh
+        run: |
+          $path = "firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1"
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            exit 1
+          }
+          Write-Host "PASS: PowerShell AST parse."
+
+      - name: Validate install-mode release gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 firmware-overlay/tools/validate_install_modes.py
+
+      - name: Assemble non-flashable provisioning archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package
+          cp firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1 package/
+          cp firmware-overlay/LITE_PROVISIONING_README_RU.md package/README_RU.md
+          cp firmware-overlay/install-mode-policy.json package/
+          cp firmware-overlay/INSTALLATION_MODES_RU.md package/
+          printf '%s\n' 'TESLA S906 LITE MAX POST-BOOT PROVISIONING' 'NOT FLASHABLE — NO FIRMWARE IMAGE OR PARTITION WRITER' > package/NOT_FLASHABLE.txt
+          zip -qr TESLA_S906_LITE_MAX_PROVISIONING_NOT_FLASHABLE.zip package
+          unzip -t TESLA_S906_LITE_MAX_PROVISIONING_NOT_FLASHABLE.zip
+          sha256sum TESLA_S906_LITE_MAX_PROVISIONING_NOT_FLASHABLE.zip > SHA256SUMS.txt
+
+      - name: Upload tested package
+        uses: actions/upload-artifact@v4
+        with:
+          name: TESLA-S906-LITE-MAX-provisioning-NOT-FLASHABLE
+          path: |
+            TESLA_S906_LITE_MAX_PROVISIONING_NOT_FLASHABLE.zip
+            SHA256SUMS.txt
+          retention-days: 30
