@@ -1,6 +1,31 @@
-# Owner-approved staging-only removal scope. User reports these apps are already absent from the live TV.
-# Remove only from a copied system image after static dependency scan passes; never alter the source image.
-# This approval does NOT authorize flashing or bypass OEM signing / update verification.
-com.netflix.ninja
+# Owner-approved offline staging scope (29 packages)
+# Only disposable system.img copy; never production firmware. User Dictionary Provider remains test-gated.
+com.google.android.play.games
+com.google.android.videos
 com.amazon.amazonvideo.livingroom
+com.smartdevice.epopplayer
+com.liskovsoft.leankeyboard
+com.smartdevice.tvworkwithalexa
+com.smartdevice.recommendation
+com.netflix.ninja
+com.mstar.netflixobserver
+com.mediatek.partner.netflix
+com.qjy.browser
+com.security.SwaiotTV
+com.Smartdevice.emanual
 com.google.android.youtube.tv
+com.smartdevice.acr.recommendation
+com.sky.market
+fusion.android.tv.demo
+com.facebook.katana
+com.android.dreams.basic
+com.google.android.backdrop
+com.android.htmlviewer
+com.android.wallpaperbackup
+com.android.printspooler
+com.google.android.syncadapters.calendar
+com.android.deskclock
+com.google.android.tvrecommendations
+com.google.android.tv.bugreportsender
+com.google.android.feedback
+com.google.android.sss.authbridge
