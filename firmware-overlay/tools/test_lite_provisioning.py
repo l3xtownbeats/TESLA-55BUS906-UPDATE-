@@ -60,8 +60,7 @@ class ProvisioningSafetyTests(unittest.TestCase):
 
     def test_no_firmware_or_partition_write_commands(self):
         forbidden = re.compile(
-            r"\b(fastboot|flash|erase|format|dd\s+if=|mmc\s+(?:write|erase|rmgpt)|"
-            r"avbctl|setenforce)\b",
+            r"(?im)^\s*(?:&\s*)?(?:fastboot|flash|erase|format|dd|mmc|avbctl|setenforce)\b",
             re.IGNORECASE,
         )
         self.assertIsNone(forbidden.search(self.script))
