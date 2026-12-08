@@ -180,3 +180,66 @@ Actions run #44 расширяет read-only разбор opaque partitions: п�
 ## Итоговый release gate
 
 NO-GO / NOT FLASHABLE. Исходный BIN проверен; подписанный изменённый BIN и data-preserving USB UPDATE не созданы. Не использовать штатный MStar script и не прошивать неподписанные/непроверенные system, super, vbmeta, boot/recovery, MBOOT или factory payload. Выпуск возможен только после подтверждения OEM signing/update verifier, безопасного установщика без GPT/userdata erase, резервного копирования/восстановления и функциональных тестов на запасной плате той же ревизии.
+
+---
+
+# Дополнение: повторный полный аудит №44 — 2026-12-08
+
+**GitHub Actions:** TESLA S906 firmware audit, run #44, result SUCCESS. Все шаги от проверки томов до инвентаризации, dependency scan, board/panel/certificate audit и публикации отчёта прошли успешно. Артефакт: TESLA-S906-firmware-audit, report-only ZIP; сам исходный BIN в артефакт не включён.
+
+## 1. Контроль исходника и разделов
+
+- 37 RAR5 томов, последовательность 001–037, 7z test = Everything is Ok.
+- part022.rar нормализован как том №022; пропуска нет.
+- BIN: 2 583 703 552 байта; SHA-256 `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd`.
+- super.bin: 2 150 629 376 байт; SHA-256 `81ac1e6040c46875407b67301d236792ccf7c492134497814d209c0461c18fa2`.
+- system.img: 1 766 825 984 байта; SHA-256 `79065fb71d028000c6b7c7317e130d683ab7d9975445448e5caa4ee370e8fae5`.
+- vendor.img: 186 667 008 байт; SHA-256 `25ff3e6d352a88d20b78d117b915a1a510d7dabfd8de320b5c61bea2805cdc68`.
+- e2fsck read-only checks прошли все пять стадий для system и vendor; системный ext4 не показал ошибок.
+- system image почти полностью занят: 2885/2912 файлов, 423236/424528 блоков; свободно ориентировочно 1292 блока по 4 KiB (около 5 MiB). Vendor: 868/896 файлов, 44695/44832 блоков.
+
+## 2. FRC firmware: новый доказательный материал
+
+- Отдельный payload `frc.bin`: 577 552 байта; SHA-256 `8d0d8b6fdd33f3c9df87e7d53ddfadb17d349189f7b1d3b2252dbdad7d4f543d`.
+- Внутри найдены строки `_MApi_MBX_Panel3DType_Parser`, `MDrv_SysInfo_GetFrcRate`, сообщения `[FRC-R2] Init/Fail/Success`, `MApi_MBX_SendMsg`, `PanelMaxVfreq` и panel 3D enums.
+- FRC payload содержит режимные маркеры `PANEL_3D_TYPE_ACTIVE_120HZ_LR`, `PANEL_3D_TYPE_ACTIVE_240HZ_LLRR`, `PANEL_3D_TYPE_PASSIVE_60HZ`, `PANEL_3D_TYPE_OFF` и `PANEL_3D_TYPE_NOT_SUPPORT`.
+- `tvservice.bin`: 146 800 640 байт; SHA-256 `d07ad6fb9bf0bced0fd1d71bd370fb187e4b0b1b309f1d0e7fa94ff3f8b12ce8`. Статические строки показывают FRC/PQ/HDMI/HAL symbols, включая `MDrv_FRC_IsByPass_MEMC`, `MDrv_FRC_ByPass_Enable`, `MDrv_PQ_GetDelayTimeByMemc`, `MDrv_FRC_IPM_Init`, `MDrv_FRC_OPM_Init`, `MDrv_FRC_SetMemoryAddress`, FRCM framebuffer and timing symbols.
+
+**Интерпретация без завышения выводов:** FRC-R2 payload явно участвует в панели/3D/FRC messaging и поддерживает таблицы panel timing/3D. Это не доказательство motion estimation/motion compensation (MEMC). Наличие общих функций с MEMC в `tvservice`/`libutopia` не доказывает, что ME/MC hardware path активен на M7332/9K53G/55G7A. Runtime FRC getters на реальном ТВ не вызывались; регистры и Factory Menu не менялись.
+
+## 3. swconfig и сохранение заводских конфигураций
+
+- `swconfig.bin`: 104 857 600 байт; SHA-256 `c8be8123ed4d16b97520f7c9dd970cbab80f18b21d237fa8a49a8f0c6f96983b`.
+- ext4 metadata показывает `Filesystem state: clean`; root содержит `skydata/Config` и `swconfig_version.ini`.
+- В конфигурационной базе присутствуют три разных профиля: `C55G3AXX9K53T00D10`, `C55U20XX9K53T00D10`, `S75U20XX9K56T00D00`. Одного совпадения подстроки 9K53 недостаточно, чтобы выбрать профиль для TESLA 55S906BUS.
+- Все три профиля показывают `NetflixSupport = Yes`; это общий профильный capability flag, а не доказательство установленного Netflix APK на конкретном ТВ. Не менять эту настройку и не вырезать Netflix Launch/Observer/другие OEM bridge-компоненты на основании одного факта, что пользователь удалил приложение.
+- `swconfig_version.ini` перечисляет критические внешние файлы/разделы: `/vendor/tvcertificate/hashkey.sign`; `/vendor/tvconfig/config/board.ini`; AQ/audio profiles; Dolby DAP/DTS tuning; EDID 3D и 4K/HDR наборы; IR configuration; overscan; TCON20/RT6919; panel gamma; PQ Main/Main_Text/Main_Color/Main_TMO and version INIs.
+- В `vendor.img` соответствующие `tvconfig` и `tvcertificate` представлены как mount points, без самодостаточного содержимого этих разделов в самом vendor image. Это согласуется со штатным installer, который читает реальные tvconfig/tvcertificate с текущего телевизора перед пересозданием GPT.
+
+**Следствие:** `tvconfig`, `tvcertificate`, `hashkey.sign`, AQ/PQ/EDID/IR/TCON/gamma/audio assets и panel calibration — аппаратно-специфические инварианты. Не удалять, не подменять файлами из соседнего профиля и не генерировать заново. Точный swconfig profile, соответствующий PID `Q1S55G7AXX9K53G020_V0104`, board `9K53G_55G7A_V001_20200921` и panel `7694-55G7A0-TB01_V003_20200813`, пока не доказан.
+
+## 4. Ограничение извлечения tvservice
+
+`tvservice.bin` опознаётся как ext4 (146 800 640 байт), но `debugfs rdump /` в run #44 вернул `EXT2 directory corrupted while dumping`. Это **ошибка чтения/извлечения debugfs**, не доказанная порча раздела: read-only e2fsck для tvservice в run #44 ещё не выполнялся. Следующий аудит добавил `e2fsck -fn`, root inode `stat` и чтение каталогов по одному уровню без записи и без ремонта. До получения этого результата не делать вывод о целостности tvservice filesystem.
+
+`factory_a.bin` имеет размер 5 242 880 байт и SHA-256 `c036cbb7553a909f8b8877d4461924307f27ecb66cff928eeeafd569c3887e29`; payload намеренно не извлекался и не печатался, поскольку это может содержать manufacturing/calibration данные.
+
+## 5. APK inventory and package references
+
+- Повторно подтверждено: 114 APK файлов, 113 уникальных Package ID; анализ dependency кандидатов охватил 48 Package IDs.
+- Прямые конфигурационные ссылки включают `com.netflix.ninja` в `system/system/etc/sysconfig/netflix.xml`, `com.amazon.amazonvideo.livingroom` и `com.google.android.youtube.tv` в `vendor/etc/hot-key-info.ini`. Также в whitelist/permission/sysconfig файлах есть другие ожидаемые ссылки, включая Katniss, TTS, TalkBack, Dynamic System Updates и backup providers.
+- Отсутствие прямого текстового reference не доказывает отсутствие JNI/reflection/Binder/RPC/dynamic-intent зависимости; удаление APK из production image не одобрено.
+- Katniss (`com.google.android.katniss`) — крупный компонент: 91 permissions, 51 services, 37 receivers, 9 providers. В текущей политике он защищён для сохранения внутреннего поиска/voice search; TTS, TalkBack и `com.android.dynsystem` также защищены.
+- `com.smartdevice.duplebluetooth` соответствует OEM Bluetooth Audio app в `system/app/BluetoothAudio`; он не входит в текущую ADB disable policy и не трогается. Bluetooth platform stack/services остаются защищёнными.
+
+## 6. Последующие CI улучшения
+
+- Политика ADB требует API 29, TESLA brand, model identity и точный factory fingerprint; default — dry-run; `pm enable`/restore автоматически не вызывается.
+- В текущей политике четыре поэтапных обратимых отключения только после условий: PAI после первичной настройки; PartnerSetup и OneTimeInitializer после завершения настройки; SpeedChannels только после полного Live TV/tuner/EPG теста. Katniss, TTS, TalkBack, Dynamic System Updates защищены; backup transports должны уже быть включены и не включаются автоматически.
+- Read-only ADB diagnostics фиксирует `InstalledForUser`, `RemovedForUser`, `DisabledForUser` и отдельный `removed-packages.csv`, чтобы не восстанавливать уже удалённые пользователем приложения.
+- Staging dependency gate использует три состояния: BLOCKED, CLEAN или hard ERROR. Прямые package references приводят к отчёту BLOCKED без копирования и writable mount system.img; malformed/missing/inconsistent report hard-fails. Любой lab staging output обозначается NOT FLASHABLE.
+- YAML workflow validation оптимизирована sparse checkout только `.github/workflows/`; run #76 завершился SUCCESS.
+
+## 7. Итоговый release gate — без изменений
+
+**NO-GO / NOT FLASHABLE.** Run #44 подтвердил структуру исходного BIN и уточнил состав opaque/FRC/config данных, но не решил OEM signing и safe update path. Не создан модифицированный BIN, `super.img`, USB UPDATE или подписанный образ. Штатный MStar script не использовать: он удаляет/recreates GPT и делает `mmc erase.p userdata`. До выпуска требуются подтверждённый OEM signing/update verifier, data-preserving updater без userdata erase, резервирование/restore tvconfig+tvcertificate, запасная плата той же ревизии для функционального и power-loss теста.
