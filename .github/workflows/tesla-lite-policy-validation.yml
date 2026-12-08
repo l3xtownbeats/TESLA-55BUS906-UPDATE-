@@ -11,6 +11,9 @@ on:
       - 'firmware-overlay/tools/validate_install_modes.py'
       - 'firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1'
       - 'firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY_RU.md'
+      - 'firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1'
+      - 'firmware-overlay/LITE_PROVISIONING_README_RU.md'
+      - 'firmware-overlay/tools/test_lite_provisioning.py'
       - '.github/workflows/tesla-s906-read-only-audit.yml'
       - '.github/workflows/tesla-lite-policy-validation.yml'
   workflow_dispatch:
@@ -35,6 +38,9 @@ jobs:
             firmware-overlay/install-mode-policy.json
             firmware-overlay/tools/validate_install_modes.py
             firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1
+            firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1
+            firmware-overlay/LITE_PROVISIONING_README_RU.md
+            firmware-overlay/tools/test_lite_provisioning.py
             .github/workflows/tesla-s906-read-only-audit.yml
           sparse-checkout-cone-mode: false
       - name: Validate reversible package policy and dual install-mode contract
@@ -42,6 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 firmware-overlay/tools/validate_install_modes.py
+          python3 -m unittest -v firmware-overlay/tools/test_lite_provisioning.py
+          python3 -m py_compile firmware-overlay/tools/test_lite_provisioning.py
           python3 -m py_compile firmware-overlay/tools/validate_install_modes.py
           python3 - <<'PY'
           import json
@@ -106,7 +114,7 @@ jobs:
       - name: Parse PowerShell scripts with AST parser
         shell: pwsh
         run: |
-          foreach ($path in @("firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1", "firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1")) {
+          foreach ($path in @("firmware-overlay/APPLY_APPROVED_APP_DISABLE_POLICY.ps1", "firmware-overlay/DIAGNOSE_TESLA_S906_READ_ONLY.ps1", "firmware-overlay/APPLY_TESLA_S906_LITE_DEFAULTS.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
