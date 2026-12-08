@@ -16,6 +16,8 @@ on:
       - 'firmware-overlay/tools/stage_approved_apk_removal.py'
       - 'firmware-overlay/tools/test_stage_trimmed_system.py'
       - 'firmware-overlay/TRIM_STAGING_README_RU.md'
+      - 'firmware-overlay/UPDATE_RELEASE_SAFETY_GATE_RU.md'
+      - 'firmware-overlay/FIRMWARE_AUDIT_RESULT_RU.md'
       - '.github/workflows/tesla-s906-read-only-audit.yml'
   workflow_dispatch:
 
@@ -336,7 +338,7 @@ jobs:
       - name: Upload non-flashable dependency audit
         uses: actions/upload-artifact@v4
         with:
-          name: TESLA-S906-approved-APK-removal-staging-NOT-FLASHABLE
+          name: TESLA-S906-dependency-audit-NOT-FLASHABLE
           path: |
             TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip
             SHA256SUMS.txt
@@ -344,3 +346,4 @@ jobs:
             staging/SHA256SUMS.txt
           compression-level: 0
           retention-days: 14
+          if-no-files-found: warn
