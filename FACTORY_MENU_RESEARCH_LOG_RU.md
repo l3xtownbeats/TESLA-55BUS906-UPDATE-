@@ -477,3 +477,216 @@ PQ/AQ, EDID, TCON, NVRAM, параметры панели и заводскую 
 - Для практической оценки провести одинаковые повторяемые тесты GLES/Vulkan с фиксацией FPS/frame time, разрешения, температуры и частот после прогрева.
 
 Все перечисленные данные остаются owner-reported. UUID GPU и другие уникальные идентификаторы устройства в публичный журнал не включать. Никакие настройки, разделы, драйверы или файлы телевизора не изменялись.
+
+
+## 16. AIDA64 — дополнительные Vulkan limits: compute, viewport, precision, alignment и MSAA (2026-12-08)
+
+Пользователь передал ещё один фрагмент Vulkan limits для Mali-G52. Значения ниже фиксируются как owner-reported вывод AIDA64; исходный экран содержит разрывы строк/OCR, поэтому отдельные пары полей требуют сверки с полным Vulkan properties dump.
+
+### 16.1. Compute и точность координат
+
+| Поле | Сообщённое значение |
+|---|---:|
+| Max compute shared memory size | 32 KiB |
+| Max compute workgroup invocations | 384 |
+| Max compute workgroup size X/Y/Z | 384 / 384 / 384 |
+| Subpixel precision bits | 8 |
+| Subtexel precision bits | 8 |
+| Mipmap precision bits | 8 |
+| Subpixel interpolation offset bits | 4 |
+
+maxComputeWorkGroupInvocations=384 — максимальное суммарное число local invocation в одной workgroup. Значения 384 × 384 × 384 — отдельные верхние границы по каждой оси, а не разрешение одной workgroup одновременно содержать 384³ потоков: суммарный лимит 384 одновременно остаётся обязательным. Дополнительно существуют ограничения maxComputeWorkGroupCount и ограничения конкретного shader/pipeline.
+
+32 KiB — лимит shared/workgroup memory, а не общий объём RAM или VRAM. Значения precision bits описывают точность отдельных этапов растеризации/интерполяции и mipmap LOD, но не общую точность всех GPU-вычислений.
+
+### 16.2. Viewport, sampler и индексная отрисовка
+
+| Поле | Значение из фрагмента |
+|---|---:|
+| Max viewport size | 8,192 × 8,192 |
+| Viewport bounds range | −16,384 … +16,383 |
+| Max sampler anisotropy | 16.0 |
+| Max sampler LOD bias | 255.0 (требует сверки с raw properties) |
+| Max draw indexed index value | 4,294,967,295 |
+| Max draw indirect count | 1 (OCR/поле требуют сверки) |
+| Max viewports | 1 (положение строки в OCR неоднозначно) |
+
+maxDrawIndexedIndexValue=UINT32_MAX соответствует верхнему значению 32-битного беззнакового индекса, но не означает, что приложение реально может адресовать 4.29 млрд вершин: ограничивают доступная память, размер буферов, draw parameters и другие лимиты. maxViewports и maxDrawIndirectCount необходимо перепроверить по полному VkPhysicalDeviceLimits, поскольку OCR мог сместить значения относительно подписей.
+
+Анизотропия 16× — максимальный поддерживаемый sampler limit, а не гарантия, что каждое приложение включает 16× фильтрацию или что она бесплатна по производительности.
+
+### 16.3. Alignment и копирование буферов
+
+| Поле | Значение |
+|---|---:|
+| Min memory map alignment | 64 bytes |
+| Min texel buffer offset alignment | 256 bytes |
+| Min uniform buffer offset alignment | 16 bytes |
+| Min storage buffer offset alignment | 256 bytes |
+| Optimal buffer copy offset alignment | 64 bytes |
+| Optimal buffer copy row pitch alignment | 64 bytes |
+| Non-coherent atom size | 64 bytes |
+
+Эти поля относятся к требованиям выравнивания mapped memory, texel/uniform/storage buffer offsets и операциям копирования/синхронизации non-coherent memory. Их нельзя сводить к одному универсальному alignment: каждое поле применяется к своей операции и соответствующему Vulkan requirement. Значения переписаны по последовательности строк пользователя; для реализации аллокатора нужны точные значения из VkPhysicalDeviceLimits и проверка требований конкретной memory allocation.
+
+### 16.4. Framebuffer, attachments и sample-count masks
+
+| Поле | Значение |
+|---|---:|
+| Max framebuffer size | 8,192 × 8,192 |
+| Max framebuffer layers | 256 |
+| Max color attachments | 8 |
+| Framebuffer color sample counts | 0x00000005 |
+| Framebuffer depth sample counts | 0x00000005 |
+| Framebuffer stencil sample counts | 0x00000005 |
+| Framebuffer no-attachments sample counts | 0x0000001D |
+| Sampled image color sample counts | 0x00000005 |
+| Sampled image integer sample counts | 0x00000001 |
+| Sampled image depth sample counts | 0x00000005 |
+| Sampled image stencil sample counts | 0x00000005 |
+| Storage image sample counts | 0x00000001 |
+| Max sample mask words | 1 |
+
+В Vulkan sample-count поля являются битовыми масками VkSampleCountFlags, а не числом сэмплов в десятичной записи. 0x05 = 0x01 | 0x04, то есть присутствуют флаги VK_SAMPLE_COUNT_1_BIT и VK_SAMPLE_COUNT_4_BIT; это не означает поддержку 2× или 8×. 0x01 означает только 1×. 0x1D раскладывается как биты 1×, 4×, 8× и 16×; перед практическим использованием всё равно нужно проверить формат/тип изображения и совместимость attachments в конкретном render pass/pipeline. Максимум 8 color attachments — лимит одновременных цветовых attachments, а не гарантия, что любой формат и любое разрешение можно использовать во всех восьми.
+
+### 16.5. Прочие rasterization limits и драйверные строки
+
+Пользовательский фрагмент также показывает:
+- Min/Max Texel Offset: −8 … +7;
+- Min/Max Texel Gather Offset: −8 … +7 (OCR отображает слитно -817);
+- Min/Max Interpolation Offset: −0.5 … +0.5;
+- Point size range: 1 … 1,024;
+- Line width range: 1 … 1;
+- Point size granularity: 0.0625;
+- Discrete queue priorities: 2;
+- Alpha to One: не поддерживается;
+- Anisotropic Filtering: поддерживается;
+- ASTC LDR Texture Compression: поддерживается;
+- BC Texture Compression: не поддерживается;
+- Depth Bias Clamping: поддерживается;
+- Depth Bounds Tests: не поддерживается;
+- Depth Clamping: не поддерживается;
+- Draw Indirect First Instance: поддерживается.
+- Версия драйвера отображена как 21.0.0; путь Vulkan loader: /system/lib/libvulkan.so.
+
+Версия 21.0.0 и путь библиотеки — строки диагностического приложения; они не устанавливают точную версию vendor kernel driver и не доказывают, что loader можно безопасно заменить. BC compression отсутствует по отчёту, тогда как ASTC LDR присутствует; конкретные ASTC formats/tiling и реальные format-feature flags следует проверять отдельно. Поддержка depthBiasClamp не равна поддержке depthClamp или depthBounds.
+
+### 16.6. Осторожность в интерпретации
+
+AIDA64 сообщает limits и feature flags, но не показывает автоматически все комбинации форматов, usage flags, pipeline state и allocation, которые реально сработают в приложении. Особенно важно не путать:
+- размер workgroup по одной оси с суммарным количеством invocation;
+- sample-count bitmask с десятичным числом;
+- maximum viewport/framebuffer dimensions с гарантией успешного выделения такого ресурса;
+- anisotropy limit с обязательным использованием фильтрации;
+- loader version/path с полной идентификацией vendor GPU driver.
+
+Никакие системные библиотеки, драйверы, настройки или разделы телевизора не изменялись.
+
+## 17. AIDA64 — Vulkan feature flags и extensions Mali-G52 (2026-12-08)
+
+Пользователь передал перечни поддерживаемых/неподдерживаемых Vulkan features, дополнительные shader features и группы extensions. Это owner-reported снимок AIDA64 для обнаруженного Mali-G52. Полный raw dump VkPhysicalDeviceFeatures, VkPhysicalDeviceVulkan*Features и vkEnumerateDeviceExtensionProperties пока отсутствует.
+
+### 17.1. Features, отмеченные приложением как поддерживаемые
+
+- drawIndirectFirstInstance
+- textureCompressionETC2 (ETC2/EAC)
+- fragmentStoresAndAtomics
+- fullDrawIndexUint32
+- geometryShader
+- imageCubeArray
+- independentBlend
+- largePoints
+- occlusionQueryPrecise
+- robustBufferAccess
+- sampleRateShading
+
+Пользователь озаглавил список «10», однако в переданном перечне 11 пунктов. В журнал внесены все 11 без искусственного сокращения.
+
+Если эти поля действительно соответствуют VkPhysicalDeviceFeatures, они обозначают доступность соответствующих функций Vulkan device. Это не является доказательством, что конкретная игра использует их или что соответствующая функция быстрее аппаратно в любом сценарии. robustBufferAccess — гарантия корректного поведения доступа в рамках правил Vulkan, но не универсальная защита от всех ошибок приложения/драйвера и не гарантия отсутствия crash.
+
+### 17.2. Features, отмеченные как неподдерживаемые
+
+- depthClamp
+- dualSrcBlend
+- inheritedQueries
+- logicOp
+- multiDrawIndirect
+- multiViewport
+- pipelineStatisticsQuery
+- fillModeNonSolid (в пользовательском описании: point/wireframe fill modes)
+
+Заголовок пользователя указывает «9», но перечислено 8 пунктов. fillModeNonSolid=false означает отсутствие Vulkan polygon modes POINT и LINE; это не то же самое, что отсутствие любых способов отладки wireframe в приложении. Неподдержка multiDrawIndirect, depthClamp и других optional features может потребовать fallback в движке, но сама по себе не доказывает графические баги или невозможность запуска Yuzu, Dolphin, Winlator либо DXVK. Реальная совместимость определяется также Vulkan API version, extensions, shader translation, feature negotiation, format support, memory model, драйвером и реализацией самого эмулятора.
+
+### 17.3. Дополнительные shader feature flags
+
+Отмечены как поддерживаемые:
+- sampleRateShading
+- shaderInt16
+- shaderImageGatherExtended
+- shaderSampledImageArrayDynamicIndexing
+- shaderStorageBufferArrayDynamicIndexing
+- shaderStorageImageArrayDynamicIndexing
+- shaderStorageImageExtendedFormats
+- shaderStorageImageReadWithoutFormat
+- shaderStorageImageWriteWithoutFormat
+- shaderUniformBufferArrayDynamicIndexing
+
+Отмечены как неподдерживаемые:
+- shaderClipDistance
+- shaderCullDistance
+- shaderFloat64
+- shaderInt64
+- shaderResourceMinLod
+- shaderResourceResidency
+- shaderStorageImageMultisample
+- shaderTessellationAndGeometryPointSize
+- sparseBinding
+
+Это optional feature flags; их отсутствие не означает отсутствия базовых шейдеров или Vulkan compute. shaderInt64=false и shaderFloat64=false ограничивают соответствующую 64-битную арифметику в shader stages, но не означают, что CPU/ОС не поддерживает 64-битные операции. sparseBinding=false означает, что sparse resource binding недоступен; нельзя рассчитывать на sparse residency для больших текстур/буферов. Не делать вывод о производительности только по числу включённых флагов.
+
+### 17.4. Tessellation, rasterization и sample locations
+
+AIDA64 отдельно отмечает:
+- tessellationShader: поддерживается;
+- strictLines: да;
+- standardSampleLocations: да;
+- различные sparse residency modes: нет/не поддерживаются.
+
+tessellationShader=true — более прямое свидетельство доступности tessellation feature, чем одни числовые tessellation limits из предыдущего снимка, но окончательное подтверждение требует полного feature query для активного физического устройства и успешного создания соответствующего pipeline. strictLines описывает правила растеризации линий; это не включает polygon wireframe mode. standardSampleLocations относится к расположению MSAA sample locations и не означает поддержку любого числа samples для любого формата. Sparse residency feature family следует проверять целиком по соответствующим Vulkan feature structs/extensions, не обобщая разные режимы по одному экрану.
+
+### 17.5. Extensions: назначение и ограничения
+
+Пользователь перечислил семейства/примеры:
+- VK_KHR_bind_memory2, VK_KHR_dedicated_allocation, VK_KHR_get_memory_requirements2, VK_KHR_16bit_storage, VK_KHR_8bit_storage;
+- VK_GOOGLE_display_timing, VK_KHR_incremental_present, VK_KHR_shared_presentable_image;
+- VK_KHR_external_memory, VK_KHR_external_semaphore, VK_KHR_external_semaphore_fd;
+- VK_KHR_create_renderpass2, VK_KHR_multiview, VK_KHR_sampler_ycbcr_conversion, VK_KHR_shader_float16_int8;
+- VK_EXT_astc_decode_mode, VK_EXT_texture_compression_astc_hdr, VK_EXT_global_priority;
+- Android external-resource integration, включая AHardwareBuffer-related Vulkan extensions.
+
+Эти названия описывают стандартные механизмы Vulkan, но сами по себе не подтверждают, что каждый из них реально присутствует в extension list именно этого телевизора. Наличие extension также не всегда означает, что оно включено в созданном VkDevice: приложение должно перечислить, проверить зависимости и запросить нужные extensions/features при создании устройства. Отдельно:
+- VK_GOOGLE_display_timing может предоставлять timing/presentation feedback, но не гарантирует более плавную картинку без корректного использования приложением и compositor/display pipeline.
+- VK_KHR_incremental_present и shared presentable image — механизмы presentation; не обещают автоматическое обновление только изменённых пикселей во всех сценариях.
+- External memory/semaphore и FD extensions обеспечивают межсистемный обмен ресурсами/синхронизацию при соблюдении совместимости handle types и правил импорта/экспорта; не означают автоматическую совместимость любых API/processes.
+- VK_KHR_multiview полезен для multi-view rendering, но не доказывает VR capability или наличие соответствующего дисплейного тракта.
+- VK_KHR_sampler_ycbcr_conversion относится к преобразованию multi-planar YCbCr sampled images; это не доказательство работоспособности всех video decode/camera paths.
+- VK_KHR_shader_float16_int8 требует проверки feature booleans и shader capabilities; само имя extension не означает, что любая игра/задача ИИ будет ускорена.
+- VK_EXT_astc_decode_mode и ASTC HDR extension нужно отличать от базовой поддержки ASTC LDR и проверять точные format features.
+
+В предыдущем сообщении пользователь назвал VK_KHR_* официальными расширениями Khronos. Уточнение: префикс KHR указывает на стандартизованное Khronos extension, EXT — на multi-vendor или vendor-origin extension, стандартизованное Khronos; GOOGLE и ANDROID указывают на extension, поддерживаемые соответствующими экосистемами/авторами. По одному префиксу нельзя делать вывод о наличии extension на конкретном устройстве.
+
+### 17.6. Исправление чрезмерно широких выводов о мобильном GPU и эмуляции
+
+Mali-G52 — мобильный/интегрированный GPU IP, но перечисленные feature flags не дают оснований называть его Mali-G76/G77/G78 или приписывать конфигурацию этих моделей. Точная конфигурация Mali-G52 (число shader cores, частоты и интеграция в конкретный SoC) остаётся неизвестной.
+
+Отсутствие нескольких optional Vulkan features не позволяет заключить, что они «часто являются причиной» конкретных багов Yuzu/Dolphin/Winlator/DXVK на этом телевизоре. Для такого диагноза нужны точная версия приложения/translation layer, логи feature negotiation и pipeline creation, Vulkan validation/debug output и воспроизводимый тест. Не следует устанавливать сторонний драйвер или подменять /system/lib/libvulkan.so на основании этого списка.
+
+### 17.7. Следующая read-only проверка
+
+1. Получить полный VkPhysicalDeviceProperties и точные apiVersion, driverVersion, vendorID, deviceID, deviceName.
+2. Получить VkPhysicalDeviceFeatures и, при необходимости, цепочку VkPhysicalDeviceFeatures2 с Vulkan 1.1/1.2/1.3 feature structs; сопоставить все отмеченные booleans.
+3. Снять полный список vkEnumerateDeviceExtensionProperties с точными версиями extensions.
+4. Получить VkPhysicalDeviceFormatProperties для ETC2/EAC, ASTC LDR/HDR и нужных render/storage formats; проверить optimalTilingFeatures/linearTilingFeatures и usage combinations.
+5. Если задача — совместимость эмулятора, собрать его собственный startup/renderer log и проверить, какие features он запрашивает и какие fallback paths доступны.
+
+Все сведения этого раздела — данные диагностического приложения со слов пользователя, не независимый runtime validation. Никаких изменений прошивки, GPU driver, Vulkan loader, системных файлов или настроек телевизора не выполнялось.
