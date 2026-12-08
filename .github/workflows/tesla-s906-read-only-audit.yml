@@ -240,12 +240,51 @@ jobs:
           cp -a "$WORK/report/." "$GITHUB_WORKSPACE/trim-reports/"
 
       - name: Stage approved APK removals in a copied system image
+        id: stage
         shell: bash
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/tesla-audit"
           MOUNT="$WORK/mount"
           SOURCE_SYSTEM="$WORK/logical/system.img"
+          SUMMARY="$WORK/report/trim/TRIM_SUMMARY.json"
+
+          # Direct references are a normal release blocker, not a workflow crash.
+          # In this case do not copy, mount writable, or modify any system image.
+          if python3 - "$SUMMARY" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              data = json.load(stream)
+          raise SystemExit(0 if data.get("reference_blocked_packages") else 1)
+          PY
+          then
+            echo "staging_status=blocked_by_direct_references" >> "$GITHUB_OUTPUT"
+            mkdir -p "$GITHUB_WORKSPACE/trim-reports"
+            python3 - "$SUMMARY" "$GITHUB_WORKSPACE/trim-reports/TRIM_STAGING_BLOCKED.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              scan = json.load(stream)
+          report = {
+              "status": "BLOCKED_DIRECT_REFERENCES",
+              "staging_performed": False,
+              "source_system_modified": False,
+              "staged_system_created": False,
+              "blocked_packages": scan.get("reference_blocked_packages", []),
+              "direct_reference_count": scan.get("direct_package_references", 0),
+              "next_action": "Review OEM hotkey/Netflix configuration references and repeat the read-only scan. Do not remove APK directories."
+          }
+          with open(sys.argv[2], "w", encoding="utf-8") as stream:
+              json.dump(report, stream, ensure_ascii=False, indent=2)
+              stream.write("\n")
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+            cp -a "$WORK/report/." "$GITHUB_WORKSPACE/trim-reports/"
+            printf '%s\n' "No system image was copied or changed because direct references were detected." \
+              > "$GITHUB_WORKSPACE/trim-reports/TRIM_STAGING_BLOCKED.txt"
+            exit 0
+          fi
+
+          # Only a clean static scan can reach this disposable-copy experiment.
           STAGED_SYSTEM="$WORK/staging/system_trimmed.img"
           mkdir -p "$WORK/staging" "$MOUNT/stage" "$GITHUB_WORKSPACE/staging"
           cp --reflink=auto --sparse=always "$SOURCE_SYSTEM" "$STAGED_SYSTEM"
@@ -257,7 +296,7 @@ jobs:
             --stage-root "$MOUNT/stage" \
             --manifest firmware-overlay/apk-cleanup-manifest.json \
             --approved-list firmware-overlay/trim-safe-package-ids.txt \
-            --audit-summary "$WORK/report/trim/TRIM_SUMMARY.json" \
+            --audit-summary "$SUMMARY" \
             --report-dir "$WORK/report/stage"
           sync
           sudo umount "$MOUNT/stage"
@@ -269,7 +308,7 @@ jobs:
             --stage-root "$MOUNT/stage" \
             --manifest firmware-overlay/apk-cleanup-manifest.json \
             --approved-list firmware-overlay/trim-safe-package-ids.txt \
-            --audit-summary "$WORK/report/trim/TRIM_SUMMARY.json" \
+            --audit-summary "$SUMMARY" \
             --report-dir "$WORK/report/stage" \
             --verify-only
           sudo umount "$MOUNT/stage"
@@ -278,6 +317,7 @@ jobs:
           cp -a "$WORK/report/." "$GITHUB_WORKSPACE/trim-reports/"
           cp "$STAGED_SYSTEM" "$GITHUB_WORKSPACE/staging/system_trimmed.img"
           sha256sum "$GITHUB_WORKSPACE/staging/system_trimmed.img" > "$GITHUB_WORKSPACE/staging/SHA256SUMS.txt"
+          echo "staging_status=created_copy_not_flashable" >> "$GITHUB_OUTPUT"
 
       - name: Package dependency audit report only
         shell: bash
