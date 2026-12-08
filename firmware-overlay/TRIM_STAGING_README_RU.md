@@ -1,46 +1,54 @@
-# TESLA 55S906BUS — read-only APK dependency audit
+# TESLA 55S906BUS — офлайн APK dependency audit и staging-копия
 
-**НЕ ПРОШИВАТЬ. Этот этап не удаляет APK и не производит system.img.**
+**LAB ONLY / НЕ ПРОШИВАТЬ / NOT FLASHABLE.** Workflow исследует исходный образ, а затем при прохождении строгих проверок создаёт отдельную изменённую копию `system.img`. Исходный BIN, исходный logical `system.img` и сам телевизор не изменяются.
 
-## Текущая область read-only проверки
+## Ограниченная область staging
 
-Только три Package ID включены в текущую узкую область статического аудита, поскольку владелец сообщил, что эти приложения уже удалены с работающего телевизора:
+Только три Package ID присутствуют в утверждённом offline staging scope, поскольку владелец сообщил, что эти приложения уже удалены с работающего телевизора:
 
 - Netflix — `com.netflix.ninja`
 - Prime Video — `com.amazon.amazonvideo.livingroom`
 - YouTube TV — `com.google.android.youtube.tv`
 
-Это НЕ разрешение на удаление APK из заводского образа. Физическое удаление всех APK приостановлено; в manifest `owner_approved_remove` пуст, `remove_after_dependency_audit` и `remove_after_functional_tests` пусты. Все три пакета явно находятся в `review_hold_not_approved_for_removal`. Остальные измеренные записи и все support/observer/launch packages также остаются review-only.
+Это разрешение действует **только для одноразовой лабораторной копии logical system**. Оно не разрешает удалять APK из исходного BIN, из production firmware или с работающего телевизора. Ни один другой APK-кандидат не входит в этот staging scope.
 
 ## Что делает workflow
 
-- Проверяет SHA-256 исходного MStar BIN и распаковывает logical system для чтения.
-- Проверяет APK identity, путь, размер и SHA-256 только для трёх review-scope пакетов.
-- Проверяет protected package inventory.
-- Сканирует файлы оставшейся системы на прямые Package ID references и сохраняет контекст найденных ссылок.
-- Монтирует system.img только read-only с `ro,noload`.
-- Не запускает удаление, не изменяет ext4, не пересобирает super/MStar, не подписывает и не прошивает устройство.
-- Создаёт диагностический ZIP, который **не содержит system.img**.
+1. Проверяет 37 томов RAR5, тест архива и SHA-256 исходного MStar BIN.
+2. Извлекает logical `system.img` и `vendor.img` для read-only анализа.
+3. Проверяет APK identity, путь, размер и SHA-256 каждого из трёх указанных пакетов.
+4. Проверяет наличие защищённых Android TV/OEM/Google/MediaTek пакетов.
+5. Сканирует файлы system и vendor на прямые текстовые, бинарные и DEX-ссылки на три Package ID.
+6. Если обнаружена хотя бы одна прямая ссылка, размер/хэш не совпал, protected package отсутствует или layout неоднозначен — staging прекращается.
+7. Только при нуле прямых ссылок копирует оригинальный `system.img` в `staging/system_trimmed.img` и удаляет точные APK-каталоги только из этой копии.
+8. Повторно проверяет файловую систему, отсутствие трёх целевых Package ID и наличие protected keep-list.
 
-Нулевое количество строк в статическом сканере не доказывает отсутствие JNI, reflection, binder, RPC, динамических intent или иных runtime dependencies. Для удаления всё равно нужны функциональные тесты на точной ревизии телевизора.
+Сканирование выполняется на `system` / `vendor`, смонтированных `ro,noload`. Изменения разрешены только внутри отдельной staging-копии, никогда — в исходной файловой системе.
+
+## Что workflow не доказывает
+
+- Нулевой результат статического сканера не доказывает отсутствие JNI, reflection, binder, RPC, динамических intent или иных runtime dependencies.
+- Проверка ext4/e2fsck не доказывает загрузку Android на реальном телевизоре.
+- Не выполняются пересборка `super.bin` или полного MStar BIN, AVB signing, создание USB UPDATE, запись разделов или проверка OEM update verifier.
+- Нет функционального теста на точной ревизии платы и нет испытания восстановления после потери питания.
+
+## Артефакты
+
+- `TESLA_S906_PACKAGE_DEPENDENCY_AUDIT_NOT_FLASHABLE.zip` — отчёты и документация; **staged system image в ZIP не включён**.
+- `staging/system_trimmed.img` — отдельный лабораторный образ-копия с тремя удалёнными пакетами, публикуется отдельным файлом в том же GitHub Actions artifact.
+- `staging/SHA256SUMS.txt` — SHA-256 staged image.
+- `trim-reports/stage/APK_REMOVAL_STAGE_VERIFICATION.json` — перечень изменений и подтверждение, что исходный образ не менялся.
+
+Имя GitHub Actions artifact: `TESLA-S906-approved-APK-removal-staging-NOT-FLASHABLE`.
 
 ## Защищённые функции
 
-Live TV, tuner, channel database, EPG, HDMI/CEC/ARC, USB, Ethernet, Wi-Fi, Bluetooth, пульт/управление телефоном, 4K60/HDR, MediaCodec/OMX, GPU/HWC, PQ/AQ, FRC/MEMC, аудио/Dolby/DTS, Widevine/HDCP, Google Cast, OEM Cast/iCasting, OEM local media, recovery, Secure Boot/AVB, сертификаты, tvconfig/tvcertificate, NVRAM, factory data и panel calibration остаются вне изменений.
+Live TV, tuner, channel database, EPG, HDMI/CEC/ARC, USB, Ethernet, Wi-Fi, Bluetooth stack, пульт, 4K60/HDR, MediaCodec/OMX, GPU/HWC, PQ/AQ, FRC/MEMC, аудио/Dolby/DTS, Widevine/HDCP, Google Cast, OEM Cast/iCasting, OEM local media, recovery, Secure Boot/AVB, сертификаты, tvconfig/tvcertificate, NVRAM, factory data и panel calibration остаются вне изменений.
 
-## Два режима установки
+CleanYourTV, текущий HOME resolver, отключённое состояние Android TV Home и пользовательский список удалённых приложений не изменяются этой процедурой.
 
-Проектный контракт двух режимов описан в `INSTALLATION_MODES_RU.md` и `install-mode-policy.json`:
+## Выпуск прошивки
 
-1. **Обновление поверх старой прошивки** — заменить утверждённые системные logical partitions, не трогая userdata.
-2. **Чистая установка** — то же обновление плюс очистка только userdata после явного выбора владельца.
+Оба режима установки из `INSTALLATION_MODES_RU.md` и `install-mode-policy.json` остаются выключенными. OEM signing/update verifier, восстановление, power-loss recovery и функциональные испытания не подтверждены. Штатный MStar script не используется, поскольку он изменяет GPT и userdata.
 
-Оба режима пока выключены для выпуска: OEM signing/update verifier, восстановление и тесты потери питания не доказаны. Штатный MStar script не используется: он выполняет GPT/userdata destructive operations.
-
-## Артефакты и статус
-
-- CleanYourTV MINIMAL GLASS provisioning ZIP — отдельная настройка Android, не прошивка.
-- APK dependency audit ZIP — отчёты, не прошивка; system.img внутри отсутствует.
-- Signed USB UPDATE / recovery image — **НЕ ВЫПУЩЕН**.
-
-Текущий статус firmware: **NO-GO / NOT FLASHABLE**.
+**USB UPDATE / recovery image не выпущен. Текущий firmware status: NO-GO / NOT FLASHABLE.**
