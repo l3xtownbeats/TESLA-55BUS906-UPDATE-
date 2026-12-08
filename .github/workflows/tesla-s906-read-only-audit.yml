@@ -102,10 +102,10 @@ jobs:
               assert package in readme, f"Staging README does not document {package}"
               assert package in workflow, f"Staging workflow missing exact package guard {package}"
           for marker in ("LAB ONLY", "NOT FLASHABLE", "staging/system_trimmed.img",
-                         "Исходный BIN", "не изменяется"):
+                         "Исходный BIN", "не изменяются"):
               assert marker.lower() in readme.lower(), f"Staging README missing marker: {marker}"
           assert "не производит system.img" not in readme.lower()
-          assert "одноразовую копию" in matrix.lower()
+          assert "одноразовой копии" in matrix.lower()
           assert "НЕ прошивается" in matrix
           assert "трёх APK" in gate
           assert 'sudo python3 firmware-overlay/tools/stage_trimmed_system.py' in workflow
