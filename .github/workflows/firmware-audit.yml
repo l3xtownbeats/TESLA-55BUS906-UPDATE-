@@ -650,7 +650,9 @@ jobs:
             fi
           done
 
-          python3 - "$WORK" "$REPORT" <<'PY'
+          # Read-only ext4 mounts are root-owned; scan them as root so mode-0600
+          # init/config files are included instead of silently skipped.
+          sudo python3 - "$WORK" "$REPORT" <<'PY'
           import json, os, re, subprocess, sys
           from pathlib import Path
 
@@ -802,6 +804,8 @@ jobs:
           if missing:
               print(f"WARNING: {len(missing)} candidate APK files were missing or unreadable.")
           PY
+          # Make generated audit evidence readable by the unprivileged artifact uploader.
+          sudo chown -R "$(id -u):$(id -g)" "$REPORT"
 
           for BASE in system vendor; do
             MNT="$DEPDIR/$BASE"
