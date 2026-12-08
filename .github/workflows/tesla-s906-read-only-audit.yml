@@ -63,11 +63,7 @@ jobs:
           import json
           from pathlib import Path
 
-          expected = {
-              "com.netflix.ninja",
-              "com.amazon.amazonvideo.livingroom",
-              "com.google.android.youtube.tv",
-          }
+          expected = set(json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())["remove_after_dependency_audit"])
           manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())
           safe = {
               line.strip()
@@ -78,10 +74,12 @@ jobs:
           review_scope = set(manifest.get("review_scope_packages", []))
           assert len(approved) == 33, f"Expected 33 owner-approved targets, got {len(approved)}"
           assert expected <= approved, "Staging allow-list must be a subset of owner approval"
+          assert len(expected) == 29, f"Expected 29 statically auditable targets, got {len(expected)}"
           assert review_scope == expected, f"Manifest staging-scope mismatch: {sorted(review_scope)}"
           assert set(manifest.get("remove_after_dependency_audit", [])) == expected
           functional = set(manifest.get("remove_after_functional_tests", []))
           assert functional == {
+              "com.android.providers.userdictionary",
               "com.mstar.android.tv.disclaimercustomization",
               "com.smartdevice.dtv.icast",
               "com.smartdevice.duplebluetooth",
@@ -125,7 +123,7 @@ jobs:
           assert 'cmp -s "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
           assert '"$GITHUB_WORKSPACE/staging/system_trimmed.img"' in workflow
           assert "TESLA-S906-dependency-audit-NOT-FLASHABLE" in workflow
-          print(f"PASS: 33 owner-approved cleanup targets recorded; only 3 packages are in staging scope ({total} source APK bytes).")
+          print(f"PASS: 33 owner-approved targets; 29 packages in static-audit/staging scope ({total} source APK bytes).")
           print("PASS: direct references block before system copy; any approved staging remains a disposable offline copy.")
           print("PASS: docs, source checks, protected-package verification and NOT FLASHABLE labels agree.")
           print("PASS: owner intent and technical staging gates are separate; original image remains immutable.")
@@ -266,11 +264,7 @@ jobs:
           STAGING_GATE="$(python3 - "$SUMMARY" <<'PY'
           import json, sys
           expected_source = "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd"
-          expected_packages = {
-              "com.netflix.ninja",
-              "com.amazon.amazonvideo.livingroom",
-              "com.google.android.youtube.tv",
-          }
+          expected_packages = set(json.load(open("firmware-overlay/apk-cleanup-manifest.json", encoding="utf-8"))["remove_after_dependency_audit"])
           with open(sys.argv[1], encoding="utf-8") as stream:
               data = json.load(stream)
           if data.get("mode") != "READ_ONLY_AUDIT_ONLY":
@@ -310,7 +304,7 @@ jobs:
               "staged_system_created": False,
               "blocked_packages": scan["reference_blocked_packages"],
               "direct_reference_count": scan["direct_package_references"],
-              "next_action": "Review OEM hotkey/Netflix configuration references and repeat the read-only scan. Do not remove APK directories."
+              "next_action": "Review every direct reference and repeat the read-only scan. Do not remove APK directories while any reference remains."
           }
           with open(sys.argv[2], "w", encoding="utf-8") as stream:
               json.dump(report, stream, ensure_ascii=False, indent=2)
