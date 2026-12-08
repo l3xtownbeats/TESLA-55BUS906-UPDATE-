@@ -9,3 +9,5 @@ Requested read-only INFO remote-key and full TV Settings audit on current S906 f
 
 2026-12-07: keep directory-usage traversal fail-soft under pipefail and enumerate per-app directories.
 2026-12-07: include read-only signature/filesystem inventory for linux_rootfs_a, 3rd_a, 3rd_rw, tvservice, upgrade, cache and swconfig; do not modify any partition.
+
+2026-12-08: rerun read-only firmware audit after fixing root-owned ext4 reference scan permissions (commit e60732ce2e37581e0407f65b6b5f5bcc327f4d51). No image modifications or package deletions.
