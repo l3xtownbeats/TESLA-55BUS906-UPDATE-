@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static regression tests for the reversible TESLA S906 post-boot helper."""
 from pathlib import Path
+import json
 import re
 import unittest
 
