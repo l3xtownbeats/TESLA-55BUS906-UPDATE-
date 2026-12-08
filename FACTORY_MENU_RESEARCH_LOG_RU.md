@@ -690,3 +690,101 @@ Mali-G52 — мобильный/интегрированный GPU IP, но пе
 5. Если задача — совместимость эмулятора, собрать его собственный startup/renderer log и проверить, какие features он запрашивает и какие fallback paths доступны.
 
 Все сведения этого раздела — данные диагностического приложения со слов пользователя, не независимый runtime validation. Никаких изменений прошивки, GPU driver, Vulkan loader, системных файлов или настроек телевизора не выполнялось.
+
+
+## 18. AIDA64 — Vulkan extensions, Android MediaCodec/OMX и мультимедийные возможности (2026-12-08)
+
+Пользователь передал сводное описание экранов AIDA64 с категориями Vulkan extensions, instance extensions, системными аппаратными статусами и списком Android OMX/MediaCodec компонентов. В этом сообщении не приведены полные буквальные списки extension names, codec component names с MIME types и строки codec capabilities; поэтому ниже фиксируются только сообщённые категории и имена. Это owner-reported диагностика, не независимый runtime-тест воспроизведения.
+
+### 18.1. Vulkan device extensions и instance extensions
+
+Пользователь сообщает, что экран AIDA64 показывает категории:
+- device-side Vulkan extensions: ASTC HDR texture compression, swapchain/presentation (VK_KHR_swapchain), Android hardware-buffer integration и связанные механизмы внешней памяти/синхронизации;
+- instance extensions: VK_KHR_surface, VK_KHR_android_surface, свойства surface/presentation, цветовые пространства и внешние memory/synchronization interfaces.
+
+Важно различать:
+1. Instance extensions перечисляются через vkEnumerateInstanceExtensionProperties и включаются при создании VkInstance. Они обеспечивают интеграцию Vulkan loader/instance с оконной системой и платформенной surface model.
+2. Device extensions перечисляются для конкретного VkPhysicalDevice и включаются при создании VkDevice. VK_KHR_swapchain — device extension, используемое для presentation через совместимую surface; это не instance extension.
+3. Наличие названия extension в справочном/сводном экране не доказывает, что оно доступно на данном активном устройстве, включено приложением или поддерживает нужный формат/handle type. Для подтверждения требуются полные результаты vkEnumerateInstanceExtensionProperties и vkEnumerateDeviceExtensionProperties, версии extensions, проверка зависимостей и успешное создание instance/device/swapchain.
+4. VK_KHR_android_surface и Android hardware-buffer/external-memory extensions обеспечивают интеграционные механизмы Android, но не гарантируют совместимость произвольного AHardwareBuffer, video decoder output и Vulkan image: нужно проверять external format, usage, handle type, import/export support и соответствующие format properties.
+5. ASTC HDR extension/format support следует отличать от ASTC LDR. Наличие одного не доказывает поддержку другого и не гарантирует, что конкретный ASTC format поддерживается для любого tiling/usage.
+
+Полные extension inventory и версии пока не зафиксированы, поскольку пользователь передал описание категорий, а не точные строки полного списка.
+
+### 18.2. Статусы устройств и шин в AIDA64
+
+По описанию пользователя, нижняя часть экрана AIDA64 указывает, что камеры, внешние USB-устройства, OpenCL/CUDA compute devices и PCI bus не обнаружены либо не задействованы.
+
+Эти статусы нельзя трактовать как доказательство физического отсутствия соответствующих контроллеров или интерфейсов:
+- пустой список USB devices может означать, что в момент снимка не подключено внешнее устройство, USB host enumeration не предоставлена приложению или диагностический интерфейс не показывает контроллеры;
+- отсутствие camera device в AIDA64 не исключает наличие ТВ-тюнера, HDMI capture или иных видеоисточников и не является полной проверкой camera HAL;
+- отсутствие OpenCL device не отменяет Vulkan compute или GPU shader compute; OpenCL и Vulkan — разные API/runtime;
+- CUDA — экосистема NVIDIA и её отсутствие ожидаемо для SoC с Mali-G52, но это не самостоятельная оценка возможностей Mali;
+- отсутствие PCI bus enumeration типично для SoC/TV-платформы и не доказывает неисправность аппаратуры.
+
+В журнале эти пункты отмечаются как «не обнаружено/не отображено диагностическим приложением», а не «аппаратно отсутствует». Для проверки нужны Android HAL/service inventory, sysfs/device-tree и read-only enumeration доступных интерфейсов.
+
+### 18.3. Google OMX software codecs
+
+Пользователь сообщает о компонентах семейства OMX.google.*, включая программные декодеры/энкодеры для:
+- AAC;
+- MP3;
+- FLAC;
+- Opus;
+- Vorbis;
+- AMR-NB и AMR-WB;
+- G.711 A-law / μ-law;
+- RAW audio.
+
+OMX.google.* обычно обозначает reference/software codec implementations Android (в актуальном Android также встречаются Codec2 component naming schemes). Их наличие подтверждает, что система объявляет соответствующие codec components, но не доказывает аппаратное ускорение. Производительность, поддерживаемые профили/уровни, sample rates, channel counts и максимальные bitrates зависят от конкретного component и его MediaCodecInfo.CodecCapabilities.
+
+### 18.4. Дополнительные OMX.MS components и видеоформаты
+
+Пользователь сообщает о компонентах OMX.MS.* для аудио AC3, ADPCM, FLAC и AAC, а также о системных/вендорных видео decoder components для:
+- H.263;
+- HEVC/H.265;
+- MJPEG;
+- MPEG-2;
+- MPEG-4 Visual (video/mp4v-es, M4V);
+- VC-1;
+- VP8;
+- VP9;
+- WMV3;
+- AVC/H.264.
+
+Сам по себе префикс OMX.MS.* не является универсальным стандартным доказательством аппаратного декодирования. Это OEM/vendor component namespace; фактический тип реализации следует подтверждать через MediaCodecInfo.isHardwareAccelerated, isSoftwareOnly, isVendor, codec capabilities, component metadata и проверку нагрузки/декодирования. Наличие codec component в списке также не гарантирует поддержку всех профилей, уровней, разрешений, bit depth, chroma formats, frame rates, HDR metadata или container combinations.
+
+### 18.5. Видеокодеки: осторожная интерпретация возможностей
+
+Пользователь перечисляет MIME/codec families:
+- AV1: video/av01;
+- HEVC: video/hevc;
+- VP9: video/x-vnd.on2.vp9;
+- AVC: video/avc;
+- VP8: video/x-vnd.on2.vp8;
+- MPEG-2: video/mpeg2;
+- MPEG-4 Visual: video/mp4v-es;
+- VC-1, WMV3, MJPEG, FLV и H.263/3GPP.
+
+Список MIME types или общих форматов — это только верхнеуровневая индикация. Для каждого decoder component необходимы:
+- точное имя компонента и направление (decoder/encoder);
+- isHardwareAccelerated, isSoftwareOnly, isVendor;
+- поддерживаемые profile/level и CodecProfileLevel;
+- VideoCapabilities (ширина/высота, alignment, frame-rate ranges);
+- getSupportedWidthsFor, getSupportedHeightsFor, performance points, если доступны;
+- color formats, bit depth, chroma subsampling, HDR profiles/metadata;
+- реальный тест на целевом контейнере/потоке с фиксацией dropped frames, decoder load, температуры и аудиосинхронизации.
+
+Критическое уточнение по AV1: в предоставленном описании AV1 MIME type упомянут, но среди перечисленных OMX.MS.* hardware decoders AV1 явно не назван. Поэтому аппаратное декодирование AV1 на TESLA S906 пока не подтверждено. Даже наличие video/av01 в общем codec list не доказывает аппаратный AV1 decode или плавное воспроизведение 4K. Нельзя делать вывод о поддержке Netflix 4K/HDR или YouTube 4K только по названию кодека: влияют profile, level, bit depth, DRM/security level, приложение, сеть, display path и сервисные ограничения.
+
+Аналогично, наличие HEVC/VP9 components не доказывает поддержку всех 4K/10-bit/HDR вариантов. Необходимо сопоставить codec capabilities с фактическим потоком и выполнить playback test.
+
+### 18.6. Следующий безопасный read-only этап
+
+1. Получить точный полный список Vulkan instance extensions и device extensions с версиями; отдельно подтвердить VK_KHR_surface, VK_KHR_android_surface, VK_KHR_swapchain, Android external-memory/AHardwareBuffer extensions и ASTC-related extensions.
+2. Получить полный список Android codecs через MediaCodecList, сохраняя точные component names, MIME types, encoder/decoder role и flags isHardwareAccelerated / isSoftwareOnly / isVendor.
+3. Для каждого важного видеокодека сохранить profile/level, width/height alignment, supported frame-rate range, color formats, HDR/bit-depth capabilities и performance points.
+4. Проверить реальные потоки AVC, HEVC, VP9 и AV1 (только если компонент действительно присутствует) на нескольких разрешениях и профилях, записывая dropped frames, renderer path, температуру и стабильность.
+5. Проверять OpenCL/CUDA/USB/camera availability отдельно через соответствующие Android services/HAL и read-only system enumeration; не делать выводов о физическом отсутствии оборудования по пустому экрану AIDA64.
+
+Все данные раздела получены из описания пользовательских экранов AIDA64. Полные исходные списки extensions/codecs и runtime playback logs пока не представлены. Никакие приложения, codecs, системные библиотеки, прошивка, GPU driver или настройки телевизора не изменялись.
