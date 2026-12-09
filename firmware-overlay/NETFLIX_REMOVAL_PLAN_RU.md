@@ -1,4 +1,4 @@
-> **ИСТОРИЧЕСКИЙ ПЛАН / НЕ РАЗРЕШЕНИЕ НА УДАЛЕНИЕ.** Владелец сообщил, что Netflix уже удалён с работающего телевизора. Это не даёт разрешения физически удалять Netflix APK, Observer или Launch Service из заводского BIN. Физическое удаление APK в текущей ветке приостановлено; все три компонента остаются в исходном образе до отдельного решения, полного dependency audit, функциональных испытаний и прохождения OEM signing/update gates.
+> **РАЗРЕШЕНИЕ ВЛАДЕЛЬЦА ПОЛУЧЕНО.** Все три Netflix-specific APK входят в утверждённые 29 целей статического аудита общего manifest. Это разрешение допускает только read-only dependency scan и, при нуле прямых ссылок и точных SHA/path checks, staged removal в одноразовой копии system.img. Заводской BIN и production system.img не изменяются; это не разрешение на прошивку.
 
 # TESLA S906 Lite — полное удаление Netflix
 
@@ -14,7 +14,7 @@
 
 Workflow извлекает для каждого найденного APK SHA-256, badging, permissions, manifest activities/services/receivers/providers и package-specific strings. Отдельно проверяет `com.mediatek.hotkey.dispatcher`, который может обрабатывать горячие клавиши и другие функции пульта: сам dispatcher удалять нельзя без отдельного доказательства, что он полностью Netflix-only. Также ищутся упоминания Netflix package IDs в XML/RC/config files system, product и vendor.
 
-Удалять из Lite нужно три Netflix-specific APK/пакета и только подтверждённые записи их запуска/рекомендаций/hotkey. Не оставлять Netflix-specific observer/launch service в образе.
+Все три перечисленных Netflix-specific APK относятся к owner-approved static-audit scope. Их staged removal разрешён только после того, как read-only сканер не найдёт ни одной прямой ссылки в system/vendor и подтвердит package ID, физический путь, размер и SHA-256. Удалять можно только точные APK-каталоги и доказанные package-specific записи. Не удалять общий `com.mediatek.hotkey.dispatcher`, TVInput, HDMI/CEC или другие общие функции.
 
 ## Что обязательно сохранить
 
@@ -27,4 +27,4 @@ Workflow извлекает для каждого найденного APK SHA-2
 
 ## Статус
 
-Идентификаторы и физические пути трёх Netflix-пакетов подтверждены по APK inventory. Следующий шаг — дождаться отчёта manifest/reference audit и сверить все package hooks. Изменённые system/product images не собраны и не перепакованы; OTA/MStar signature/update verifier ещё не подтверждены. Не считать текущий branch или provisioning ZIP готовой прошивкой.
+Идентификаторы и физические пути трёх Netflix-пакетов закреплены в manifest. Их суммарный размер исходных APK — 87,389,008 bytes (83.34 MiB). Сейчас они входят в 29-пакетный статический аудит; при любой найденной прямой ссылке удаление блокируется. Удаление выполняется только из одноразовой offline staging-копии, если scan CLEAN. OEM signing/update verifier, сохранение userdata и recovery остаются отдельными блокерами. Staging image и provisioning ZIP не являются прошивкой.

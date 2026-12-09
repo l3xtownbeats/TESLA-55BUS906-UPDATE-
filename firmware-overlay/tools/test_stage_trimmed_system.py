@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import unittest
 import tempfile
 import zipfile
@@ -129,6 +130,22 @@ class ReportFormattingTests(unittest.TestCase):
             MODULE.format_reference_report(["header", "row one", "row two"]),
             "header\nrow one\nrow two",
         )
+
+
+class ApprovedScopeProtectionTests(unittest.TestCase):
+    def test_owner_approved_static_targets_are_not_protected(self):
+        manifest_path = SCRIPT.parents[1] / "apk-cleanup-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        static = set(manifest["remove_after_dependency_audit"])
+        self.assertEqual(len(static), 29)
+        self.assertFalse(static & MODULE.PROTECTED_PACKAGES)
+
+    def test_functional_targets_remain_protected_until_device_tests(self):
+        manifest_path = SCRIPT.parents[1] / "apk-cleanup-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        functional = set(manifest["remove_after_functional_tests"])
+        self.assertEqual(len(functional), 4)
+        self.assertTrue(functional <= MODULE.PROTECTED_PACKAGES)
 
 
 if __name__ == "__main__":

@@ -33,9 +33,9 @@ PROTECTED_PACKAGES = {
     "com.smartdevice.firewall", "com.android.bluetooth",
     # Full-feature preservation holds
     "com.google.android.katniss", "com.smartdevice.duplebluetooth",
-    "com.tianci.localmedia", "com.mstar.netflixobserver",
-    "com.mediatek.partner.netflix", "com.google.android.backdrop",
-    "com.google.android.sss.authbridge", "com.google.android.apps.mediashell",
+    "com.tianci.localmedia",
+
+    "com.google.android.apps.mediashell",
     "com.google.android.tv.remote.service", "com.smartdevice.dtv.icast",
     "com.google.android.tts", "com.google.android.marvin.talkback",
     "com.android.companiondevicemanager", "com.smartdevice.myapp",

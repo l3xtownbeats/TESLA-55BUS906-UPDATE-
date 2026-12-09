@@ -2,7 +2,7 @@
   "schema_version": 1,
   "device": "TESLA 55S906BUS / 9K53G / 55G7A / Android 10 API 29",
   "source_bin_sha256": "7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd",
-  "intent": "Owner explicitly approved removal intent for 33 named applications. This is authorization intent only, not a claim that all 33 are dependency-safe or staged. The current isolated staging allow-list remains limited to the three packages in remove_after_dependency_audit that pass exact static checks; iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio remain exact-device functional-test gated. Other approved packages require individual inventory/path/hash/dependency classification before staging. No approval authorizes flashing; original image remains untouched pending OEM-compatible signing and update verification.",
+  "intent": "Owner approved exactly 33 named packages: 29 enter a fail-closed read-only system+vendor dependency audit and may be physically removed only from a disposable staging copy after zero direct references and exact package/path/size/SHA-256 checks; four remain gated on exact-device functional tests. Eleven other measured inventory entries are explicitly unapproved and remain protected. No approval authorizes production flashing; the original BIN/system image and the running TV remain untouched.",
   "remove_after_dependency_audit": [
     "com.google.android.play.games",
     "com.google.android.videos",
@@ -98,7 +98,7 @@
     "Do not remove/modify Widevine, HDCP, OEM Crypto, certificates, MBOOT/MBOOTBAK, vbmeta, recovery, tvcertificate, tvconfig, FRC, PQ/AQ, EDID, TCON, panel gamma, audio/DTS configuration, HDMI/CEC or tuner stack.",
     "Do not physically delete packages from a production update until reverse-dependency checks and OEM-signature/update-verifier compatibility are proven.",
     "Any package with a direct static reference is blocked from staging removal; unresolved dynamic/native dependencies still require TV functional testing before a flashable release.",
-    "Owner-approved removal intent covers six packages: the three in remove_after_dependency_audit may enter isolated staging only after a zero-reference static audit; iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio are additionally gated on exact-device functional tests before any staging deletion. Approval never authorizes production flashing.",
+    "Owner-approved removal intent covers exactly 33 packages: 29 may enter isolated staging only after a zero-reference static audit; User Dictionary Provider, iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio remain exact-device functional-test gated before any staging deletion. Eleven additional inventory entries are not approved and must remain.",
     "The stock Google TV / Android TV Launcher is already disabled by the owner and must remain disabled; do not re-enable it. Preserve its APK/system dependencies unless a separate removal audit proves safe. CleanYourTV (com.gathin.tvhome) is the selected primary HOME and must remain enabled with verified cold-boot/reboot auto-start; do not reset its configuration.",
     "All functions and services required for boot, display, audio, remote control, network connectivity, Live TV/tuner, HDMI/CEC, USB, app installation and recovery must remain enabled. Do not disable critical framework, HAL, driver, boot, recovery, AVB or OEM services.",
     "Original Android TV Launcher is already disabled and must remain disabled; CleanYourTV (com.gathin.tvhome) remains enabled as primary HOME. Preserve CleanYourTV configuration and verify cold-boot/reboot auto-start.",
@@ -111,19 +111,9 @@
     "total_apk_bytes": 1188038113,
     "units_note": "Byte totals are sums of source APK file sizes, not guaranteed final MStar BIN/RAR size savings.",
     "remove_after_dependency_audit": {
-      "package_count": 33,
-      "total_bytes": 571856650,
+      "package_count": 29,
+      "total_bytes": 517165075,
       "packages": {
-        "com.facebook.katana": {
-          "size_bytes": 2529178,
-          "path": "system/app/FacebookWatch/FacebookWatch.apk",
-          "sha256": "d98a20e631b96c4d7230f756ebd70e46efa92df2720bd230f0d9880538f39663"
-        },
-        "com.amazon.amazonvideo.livingroom": {
-          "size_bytes": 76735768,
-          "path": "system/app/PrimeVideo/PrimeVideo.apk",
-          "sha256": "65fef1d5726ffc8ee83ee84b2df505497a1f79e8dc73f9048bf66dbea68a95b6"
-        },
         "com.google.android.play.games": {
           "size_bytes": 16768650,
           "path": "system/product/app/PlayGamesPano/PlayGamesPano.apk",
@@ -134,40 +124,30 @@
           "path": "system/product/app/VideosPano/VideosPano.apk",
           "sha256": "f39ad3d7f72e905f7a214bc1508093f7cbc548a0d2acab9e32414b10fbefa22f"
         },
-        "com.google.android.youtube.tv": {
-          "size_bytes": 43061032,
-          "path": "system/product/app/YouTubeLeanback/YouTubeLeanback.apk",
-          "sha256": "89d10eeabc10b5d11655add77c6a4108fef95de34e638d799feede72a76429c7"
-        },
-        "com.google.android.youtube.tvmusic": {
-          "size_bytes": 709789,
-          "path": "system/product/app/YouTubeMusicTVPrebuilt/YouTubeMusicTVPrebuilt.apk",
-          "sha256": "e40af5431dbd85f1e2d135e018740e382ef6e77f333452951969d3df20e3ac89"
+        "com.amazon.amazonvideo.livingroom": {
+          "size_bytes": 76735768,
+          "path": "system/app/PrimeVideo/PrimeVideo.apk",
+          "sha256": "65fef1d5726ffc8ee83ee84b2df505497a1f79e8dc73f9048bf66dbea68a95b6"
         },
         "com.smartdevice.epopplayer": {
           "size_bytes": 47947783,
           "path": "system/app/EPOP/EPOP.apk",
           "sha256": "44bd0afab81b4b19ccf52e1a6476172859edd887aba69e777ee404f7aa42d4b3"
         },
+        "com.liskovsoft.leankeyboard": {
+          "size_bytes": 2364134,
+          "path": "system/app/LeanKeyKeyboard/LeanKeyKeyboard.apk",
+          "sha256": "8a99967562599d4b4ead20e4d919502957e8fdc597cf12af803e67e347e81de3"
+        },
+        "com.smartdevice.tvworkwithalexa": {
+          "size_bytes": 10058858,
+          "path": "system/app/TVWorkWithAlexa/TVWorkWithAlexa.apk",
+          "sha256": "01b91658de4eab6b5833d6db072b500b3f10c7ec0e0b5a2bf898603f700bc6a9"
+        },
         "com.smartdevice.recommendation": {
           "size_bytes": 7425566,
           "path": "system/app/DailyPlay/DailyPlay.apk",
           "sha256": "f050c0b452fcbe407c97a31a3911948c2c892f191e5157d21971f95cb1b06637"
-        },
-        "com.qjy.browser": {
-          "size_bytes": 63217109,
-          "path": "system/app/QJYBrowser/QJYBrowser.apk",
-          "sha256": "12d2e074041e8b8c56c9ed805354707624f4e08c186c64deb0124c98334bb803"
-        },
-        "com.Smartdevice.emanual": {
-          "size_bytes": 12330389,
-          "path": "system/app/EManual/EManual.apk",
-          "sha256": "b1231d1f600141694738afd654254df04d76d4eaec6cf26a3488cffe959ca11d"
-        },
-        "com.tianci.localmedia": {
-          "size_bytes": 4438335,
-          "path": "system/product/app/SkyLocalMedia/SkyLocalMedia.apk",
-          "sha256": "a665e6c88427dc382ca2a2325af85252545b3ff2751f4bb22891bbc5a0ff5ebe"
         },
         "com.netflix.ninja": {
           "size_bytes": 82846151,
@@ -184,20 +164,30 @@
           "path": "system/product/app/NetflixLaunchService/NetflixLaunchService.apk",
           "sha256": "d79faafd696b7fc477df3ccc4c6d1a0132e8d87dd990d88b91f2447db583216a"
         },
-        "com.google.android.katniss": {
-          "size_bytes": 46295376,
-          "path": "system/product/priv-app/Katniss/Katniss.apk",
-          "sha256": "3094b2719f80040adc962c444211840c2522b64436ac49608227fdc47839d2ea"
-        },
-        "com.smartdevice.tvworkwithalexa": {
-          "size_bytes": 10058858,
-          "path": "system/app/TVWorkWithAlexa/TVWorkWithAlexa.apk",
-          "sha256": "01b91658de4eab6b5833d6db072b500b3f10c7ec0e0b5a2bf898603f700bc6a9"
+        "com.qjy.browser": {
+          "size_bytes": 63217109,
+          "path": "system/app/QJYBrowser/QJYBrowser.apk",
+          "sha256": "12d2e074041e8b8c56c9ed805354707624f4e08c186c64deb0124c98334bb803"
         },
         "com.security.SwaiotTV": {
           "size_bytes": 88439091,
           "path": "system/app/SwaiotHome/SwaiotHome.apk",
           "sha256": "de3d51c71740dfbc63b1874c81e15d7e5c388a83b976c5c865bded40b9c03a29"
+        },
+        "com.Smartdevice.emanual": {
+          "size_bytes": 12330389,
+          "path": "system/app/EManual/EManual.apk",
+          "sha256": "b1231d1f600141694738afd654254df04d76d4eaec6cf26a3488cffe959ca11d"
+        },
+        "com.google.android.youtube.tv": {
+          "size_bytes": 43061032,
+          "path": "system/product/app/YouTubeLeanback/YouTubeLeanback.apk",
+          "sha256": "89d10eeabc10b5d11655add77c6a4108fef95de34e638d799feede72a76429c7"
+        },
+        "com.smartdevice.acr.recommendation": {
+          "size_bytes": 1316958,
+          "path": "system/app/AcrRecommendation/AcrRecommendation.apk",
+          "sha256": "e408730b846f2f801ecf7c34249581bc5619f13ac31605fcbcaf66e44c26b9ce"
         },
         "com.sky.market": {
           "size_bytes": 8479029,
@@ -209,10 +199,10 @@
           "path": "system/product/priv-app/RetailDisplay/RetailDisplay.apk",
           "sha256": "aac41f630fce63c1938e5be3b55d5c28b81b50c878198bc99d19d39efb74ec58"
         },
-        "com.smartdevice.acr.recommendation": {
-          "size_bytes": 1316958,
-          "path": "system/app/AcrRecommendation/AcrRecommendation.apk",
-          "sha256": "e408730b846f2f801ecf7c34249581bc5619f13ac31605fcbcaf66e44c26b9ce"
+        "com.facebook.katana": {
+          "size_bytes": 2529178,
+          "path": "system/app/FacebookWatch/FacebookWatch.apk",
+          "sha256": "d98a20e631b96c4d7230f756ebd70e46efa92df2720bd230f0d9880538f39663"
         },
         "com.android.dreams.basic": {
           "size_bytes": 49895,
@@ -229,15 +219,25 @@
           "path": "system/app/HTMLViewer/HTMLViewer.apk",
           "sha256": "9ad29234c739f832ff4b572003681ee7c7c8781eb34bfc767a063c2d65fc5eb7"
         },
+        "com.android.wallpaperbackup": {
+          "size_bytes": 20894,
+          "path": "system/app/WallpaperBackup/WallpaperBackup.apk",
+          "sha256": "ce8e2e401282bd19555ac7e83e30c3703dfbeb95b25325d22e72f3531b5bd7f4"
+        },
         "com.android.printspooler": {
           "size_bytes": 851786,
           "path": "system/app/PrintSpooler/PrintSpooler.apk",
           "sha256": "27662f5adffeb31e8850762bcac27ab38b40c8745401681673b5fdec48acb8b8"
         },
-        "com.android.wallpaperbackup": {
-          "size_bytes": 20894,
-          "path": "system/app/WallpaperBackup/WallpaperBackup.apk",
-          "sha256": "ce8e2e401282bd19555ac7e83e30c3703dfbeb95b25325d22e72f3531b5bd7f4"
+        "com.google.android.syncadapters.calendar": {
+          "size_bytes": 2934347,
+          "path": "system/product/app/GoogleCalendarSyncAdapter/GoogleCalendarSyncAdapter.apk",
+          "sha256": "ed1792566d634561b20ce70be30751af615890775a4024c728f8871fb511aa30"
+        },
+        "com.android.deskclock": {
+          "size_bytes": 4614702,
+          "path": "system/product/app/DeskClock/DeskClock.apk",
+          "sha256": "14d5204965e8c7aeb0504f39fdd29377599876e06aef3a586876776a7e311e2e"
         },
         "com.google.android.tvrecommendations": {
           "size_bytes": 6377493,
@@ -249,64 +249,25 @@
           "path": "system/product/app/BugReportSender/BugReportSender.apk",
           "sha256": "5fcdf13ff57b2e16c4c01f13beca3c67160b0a0eda0a7a88f7f87ca7232c27f5"
         },
-        "com.google.android.sss.authbridge": {
-          "size_bytes": 473434,
-          "path": "system/product/priv-app/SssAuthbridgePrebuilt/SssAuthbridgePrebuilt.apk",
-          "sha256": "a577c5553604d261425ede0664f65aadaa7a584807c3153ed74d1ea17a0bdd2d"
-        },
-        "com.android.deskclock": {
-          "size_bytes": 4614702,
-          "path": "system/product/app/DeskClock/DeskClock.apk",
-          "sha256": "14d5204965e8c7aeb0504f39fdd29377599876e06aef3a586876776a7e311e2e"
-        },
         "com.google.android.feedback": {
           "size_bytes": 699514,
           "path": "system/product/priv-app/GoogleFeedback/GoogleFeedback.apk",
           "sha256": "9456af82f28baa98b54d880e0a40a291bb6701076251de9c05dfeb5c253219c5"
         },
-        "com.liskovsoft.leankeyboard": {
-          "size_bytes": 2364134,
-          "path": "system/app/LeanKeyKeyboard/LeanKeyKeyboard.apk",
-          "sha256": "8a99967562599d4b4ead20e4d919502957e8fdc597cf12af803e67e347e81de3"
-        },
-        "com.google.android.syncadapters.calendar": {
-          "size_bytes": 2934347,
-          "path": "system/product/app/GoogleCalendarSyncAdapter/GoogleCalendarSyncAdapter.apk",
-          "sha256": "ed1792566d634561b20ce70be30751af615890775a4024c728f8871fb511aa30"
+        "com.google.android.sss.authbridge": {
+          "size_bytes": 473434,
+          "path": "system/product/priv-app/SssAuthbridgePrebuilt/SssAuthbridgePrebuilt.apk",
+          "sha256": "a577c5553604d261425ede0664f65aadaa7a584807c3153ed74d1ea17a0bdd2d"
         }
       }
     },
     "remove_after_functional_tests": {
-      "package_count": 11,
-      "total_bytes": 65753152,
+      "package_count": 4,
+      "total_bytes": 8940872,
       "packages": {
-        "com.google.android.tts": {
-          "size_bytes": 30105941,
-          "path": "system/product/app/GoogleTTS/GoogleTTS.apk"
-        },
-        "com.google.android.marvin.talkback": {
-          "size_bytes": 24971428,
-          "path": "system/product/app/talkback/talkback.apk"
-        },
-        "com.google.android.tv.remote.service": {
-          "size_bytes": 3716629,
-          "path": "system/product/priv-app/AtvRemoteService/AtvRemoteService.apk"
-        },
-        "com.android.localtransport": {
-          "size_bytes": 29086,
-          "path": "system/priv-app/LocalTransport/LocalTransport.apk"
-        },
-        "com.android.sharedstoragebackup": {
-          "size_bytes": 20894,
-          "path": "system/priv-app/SharedStorageBackup/SharedStorageBackup.apk"
-        },
         "com.android.providers.userdictionary": {
           "size_bytes": 33182,
           "path": "system/priv-app/UserDictionaryProvider/UserDictionaryProvider.apk"
-        },
-        "com.android.companiondevicemanager": {
-          "size_bytes": 54031,
-          "path": "system/app/CompanionDeviceManager/CompanionDeviceManager.apk"
         },
         "com.smartdevice.dtv.icast": {
           "size_bytes": 5626102,
@@ -317,14 +278,6 @@
           "size_bytes": 33513,
           "path": "system/product/app/VendorDisclaimer/VendorDisclaimer.apk",
           "sha256": "9e898d41e2ba897855f9795d9a764eac4ba4631b8d6be174378e69de00e011de"
-        },
-        "com.smartdevice.myapp": {
-          "size_bytes": 1149708,
-          "path": "system/app/MyApp/MyApp.apk"
-        },
-        "android.autoinstalls.config.SW": {
-          "size_bytes": 12638,
-          "path": "system/app/PAI/PAI.apk"
         },
         "com.smartdevice.duplebluetooth": {
           "size_bytes": 3248075,
@@ -361,7 +314,61 @@
         }
       }
     },
-    "approval_note": "Historical measured APK candidates only. Inventory membership and measured size are not owner authorization to remove. The only owner-approved candidates are owner_approved_remove at the manifest root; all still require dependency and device functional tests."
+    "approval_note": "Measured groups match owner approval exactly: 29 static-audit targets and four exact-device functional-test targets. Eleven additional measured packages remain review-hold only and are not authorized for removal. APK-byte totals are not guaranteed BIN-size or RAM savings.",
+    "review_hold_not_approved_for_removal": {
+      "package_count": 11,
+      "total_bytes": 111503855,
+      "packages": {
+        "android.autoinstalls.config.SW": {
+          "size_bytes": 12638,
+          "path": "system/app/PAI/PAI.apk"
+        },
+        "com.android.companiondevicemanager": {
+          "size_bytes": 54031,
+          "path": "system/app/CompanionDeviceManager/CompanionDeviceManager.apk"
+        },
+        "com.android.localtransport": {
+          "size_bytes": 29086,
+          "path": "system/priv-app/LocalTransport/LocalTransport.apk"
+        },
+        "com.android.sharedstoragebackup": {
+          "size_bytes": 20894,
+          "path": "system/priv-app/SharedStorageBackup/SharedStorageBackup.apk"
+        },
+        "com.google.android.katniss": {
+          "size_bytes": 46295376,
+          "path": "system/product/priv-app/Katniss/Katniss.apk",
+          "sha256": "3094b2719f80040adc962c444211840c2522b64436ac49608227fdc47839d2ea"
+        },
+        "com.google.android.marvin.talkback": {
+          "size_bytes": 24971428,
+          "path": "system/product/app/talkback/talkback.apk"
+        },
+        "com.google.android.tts": {
+          "size_bytes": 30105941,
+          "path": "system/product/app/GoogleTTS/GoogleTTS.apk"
+        },
+        "com.google.android.tv.remote.service": {
+          "size_bytes": 3716629,
+          "path": "system/product/priv-app/AtvRemoteService/AtvRemoteService.apk"
+        },
+        "com.google.android.youtube.tvmusic": {
+          "size_bytes": 709789,
+          "path": "system/product/app/YouTubeMusicTVPrebuilt/YouTubeMusicTVPrebuilt.apk",
+          "sha256": "e40af5431dbd85f1e2d135e018740e382ef6e77f333452951969d3df20e3ac89"
+        },
+        "com.smartdevice.myapp": {
+          "size_bytes": 1149708,
+          "path": "system/app/MyApp/MyApp.apk"
+        },
+        "com.tianci.localmedia": {
+          "size_bytes": 4438335,
+          "path": "system/product/app/SkyLocalMedia/SkyLocalMedia.apk",
+          "sha256": "a665e6c88427dc382ca2a2325af85252545b3ff2751f4bb22891bbc5a0ff5ebe"
+        }
+      },
+      "note": "These inventory entries are not owner-approved removal targets. Keep them; inventory membership or size does not grant deletion permission."
+    }
   },
   "disable_after_live_tv_test": [
     "com.smartdevice.speedchannels"
@@ -447,5 +454,5 @@
   ],
   "review_scope_apk_bytes": 517165075,
   "source_inventory_artifact": "APK_PACKAGE_INVENTORY.txt from workflow run 47889764926",
-  "approval_note": "Owner explicitly authorized cleanup of all 33 listed applications. 29 packages with pinned inventory records enter a fail-closed read-only system+vendor dependency scan and may be removed only from a disposable staging copy if the exact scan reports zero direct references and package/path/size/SHA-256 checks pass. Four packages remain exact-device functional-test gated: User Dictionary Provider, iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio. No production BIN/UPDATE, signing or flashing is authorized by this staging workflow. Original BIN/system and critical TV functions remain untouched."
+  "approval_note": "Owner explicitly authorized cleanup of all 33 listed applications. Exactly 29 have pinned inventory/path/size/SHA-256 records and enter a fail-closed read-only system+vendor dependency scan; removal is limited to a disposable staging copy and requires zero direct references plus exact identity/path/size/hash verification. Four targets remain gated on exact-device functional tests: User Dictionary Provider, iCasting TV, Vendor Disclaimer Customization and Bluetooth Audio. Eleven other measured inventory entries are unapproved and remain. No production BIN/UPDATE, signing or flashing is authorized."
 }

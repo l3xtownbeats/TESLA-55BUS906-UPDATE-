@@ -14,8 +14,8 @@ SHA-256 исходного BIN: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40
 
 ## Целевой профиль
 
-- Удалять только рекламные, рекомендательные, демонстрационные и явно ненужные пользовательские APK после проверки manifest/dependency/overlay/init references.
-- Netflix, Prime Video и YouTube TV исключить из целевого системного набора согласно ранее заданному требованию владельца; отдельно проверить связанные launch services/observers, не затрагивая Widevine, DRM, HDCP и общие медиаслужбы.
+- Согласованный объём очистки строго ограничен 33 Package ID в manifest: 29 после чистого static dependency audit и 4 после функциональных испытаний на точном телевизоре.
+- Netflix, Prime Video и YouTube TV удаляются только как перечисленные APK-приложения и интеграционные APK, прямо согласованные владельцем; Widevine, DRM, HDCP, общие codecs, MediaCodec и медиаслужбы сохраняются.
 - Не включать RAM Cleaner в системный образ или установочный пакет. Если он уже установлен владельцем, оставить установленным; не переустанавливать и не удалять.
 - Не заменять CleanYourTV, не менять назначение HOME и не включать обратно Android TV Home после уже выполненной владельцем настройки.
 - Целевые масштабы трёх системных анимаций: 0.5x; применять только как обратимую userspace-настройку с резервной копией текущих значений.
@@ -36,8 +36,7 @@ SHA-256 исходного BIN: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40
 
 - Не менять MEMC/FRC.
 - Не трогать Factory Menu, PQ/AQ, EDID, Overscan, panel/TCON, gamma/timing, NVRAM.
-- Не удалять Bluetooth Audio/phone-control/Cast компоненты только по названию или размеру.
-- Не удалять TTS/TalkBack, remote service, iCasting, MyApp или setup wizard до функциональных испытаний и явного решения владельца.
+- Bluetooth Audio, iCasting и User Dictionary Provider входят в четыре согласованные цели, но остаются в образе до exact-device functional tests. Phone remote, TTS/TalkBack, MyApp и неутверждённые setup-компоненты не удалять: они не входят в разрешённый список.
 - Не удалять один из двух `com.mediatek.wwtv.setupwizard` APK без установления реально используемого варианта.
 - Не выполнять `mmc rmgpt`, `mmc create userdata`, `mmc erase.p userdata`; не форматировать /data и не сбрасывать пользовательские настройки.
 - Не обходить Secure Boot, MStar signature validation или Android AVB; не подменять OEM-подпись самодельной.
@@ -47,13 +46,15 @@ SHA-256 исходного BIN: `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40
 
 Read-only inventory исходного образа: 114 APK файлов, 111 system + 3 vendor overlays. Суммарный APK footprint: 1,188,038,113 bytes (1133.00 MiB).
 
-Предварительная матрица:
-- 33 APK / 545.36 MiB — кандидаты после reverse-dependency audit.
-- 11 APK / 62.71 MiB — только после функциональных испытаний.
-- 2 APK / 5.25 MiB — обратимое отключение; не уменьшает system image.
-- 2 APK / 1.29 MiB — отключение только после первичной настройки.
+Точная актуальная матрица по owner approval:
+- 29 APK / 517,165,075 bytes (493.21 MiB) — после read-only system/vendor dependency audit, staged removal только при нуле прямых ссылок.
+- 4 APK / 8,940,872 bytes (8.53 MiB) — только после функциональных испытаний на TESLA 55S906BUS.
+- Всего утверждено 33 APK / 526,105,947 bytes (501.73 MiB).
+- Ещё 11 inventory APK / 111,503,855 bytes (106.33 MiB) — не утверждены и должны остаться.
+- 2 APK / 5,509,105 bytes (5.25 MiB) — обратимое отключение; не уменьшает system image.
+- 2 APK / 1,352,819 bytes (1.29 MiB) — отключение только после первичной настройки.
 
-Сумма 608.07 MiB для 44 APK — верхняя оценка размера самих APK, а не гарантированное уменьшение BIN/архива. Фактическое уменьшение нужно измерить после repack и проверки файловой системы.
+Суммы относятся к исходным APK, а не гарантированному уменьшению BIN/RAR, ext4 logical partition или приросту RAM/GPU memory. Фактический результат измеряется после repack и проверки файловой системы.
 
 ## Сборочные этапы и release gates
 

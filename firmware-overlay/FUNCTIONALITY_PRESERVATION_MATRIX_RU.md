@@ -1,75 +1,100 @@
-# TESLA 55S906BUS — политика сохранения полной функциональности
+# TESLA 55S906BUS — матрица сохранения функциональности LITE MAX
 
-## Цель сборки
+## База и принцип
 
-Облегчённая прошивка должна сохранять штатные возможности TESLA TV 55S906BUS (плата 9K53G / 55G7A, Android 10 / MT9602). Очистка допускается только для подтверждённого рекламного, демонстрационного или дублирующего ПО. Экономия размера не является основанием для потери функции.
+Единственная база — оригинальный BIN `MstarUpgrade_no_tvcertificatetvconfig_20220601.bin`, SHA-256 `7d78ed17b02a2a422502877e245bd65ceb4b4de6fb65a40bc95e8676f1ee18dd`. Android 10 / MT9602 / MStar M7332 остаются неизменными. Цель — убрать только ровно 33 указанных владельцем APK, не заменяя ОС, kernel, vendor HAL, драйверы и заводской TV-тракт.
 
-## Обязательные функциональные группы
+Разрешение на удаление APK не означает разрешение отключить или удалить связанные системные функции. При неизвестной зависимости пакет/служба остаётся.
 
-| Функция | Что сохраняется |
+## Обязательные функции и компоненты, которые сохраняются
+
+| Подсистема | Сохраняется |
 |---|---|
-| Эфирное / кабельное ТВ | Live TV, MediaTek TV Input, arbitrator, tuner, scan/channel database, EPG и региональные TV-конфигурации |
-| HDMI / AV / CEC | HDMI input, AV input, CEC, ARC/eARC-пути и связанные HAL/services |
-| Видео | 4K UHD 60 Hz, HDR, декодеры, MediaCodec/OMX, GPU/Mali/HWC, SurfaceFlinger |
-| Изображение | FRC/MEMC, PQ/AQ, EDID, TCON, gamma, panel timing/calibration и заводские режимы изображения |
-| Звук | Audio HAL/DSP, DTS/Dolby, обработка звука, Bluetooth audio и маршрутизация |
-| Сеть | Wi-Fi, Ethernet, Bluetooth, сетевой монитор и OEM network services |
-| Передача контента | Google Cast, OEM Cast/iCasting до идентификации, DLNA и остальные обнаруженные протоколы |
-| Управление | штатный ИК/Bluetooth-пульт, hotkey dispatcher, управление с телефона, companion-device pairing |
-| Голос и доступность | Google/Katniss voice search, TTS, TalkBack и Gboard |
-| Локальное воспроизведение | OEM Local Media player и все системные кодеки; USB media path |
-| Онлайн-сервисы | Netflix и его OEM launch/observer integration, Prime Video, YouTube, Play Store/GMS и Widevine/HDCP |
-| Настройка | TV Settings, Setup Wizard, Wi-Fi/account provisioning, OEM MyApp, partner first-run setup |
-| Восстановление | MBOOT/MBOOTBAK, vbmeta, recovery, MStar update path, сертификаты и заводские ключи |
-| Идентичность панели | tvconfig/tvcertificate, board/model/panel configs, NVRAM, MAC/serial и factory data |
+| Загрузка и безопасность | MBOOT/MBOOTBAK, OP-TEE, boot, recovery, DTBO, vbmeta, GPT, super metadata, AVB/Secure Boot, rollback controls, OEM crypto/certificates |
+| Android core | Framework, ART, SystemUI, Settings, Package Manager, PermissionController, providers, permissions, installation/update components |
+| Сеть | Wi-Fi, Ethernet, DHCP, network stack, Bluetooth framework/HAL/firmware, OEM network/firewall services |
+| Live TV | Live TV app/service, tuner, MediaTek TVInput, arbitrator, TV agent, channel database, EPG, regional and board configuration |
+| HDMI / AV | HDMI inputs, AV inputs, CEC, ARC/eARC, hotkey dispatcher and remote key routing |
+| Видео / GPU | Mali-G52, HWC, SurfaceFlinger, MediaCodec, OMX/Codec2, decoders, 4K60, HDR and video pipeline |
+| Изображение | FRC/MEMC, PQ/AQ, EDID, TCON, gamma, panel timing, factory calibration and NVRAM |
+| Звук | Audio HAL/DSP, DTS/Dolby, codecs, audio routing and Bluetooth framework |
+| DRM | Widevine, DRM, HDCP, OEM crypto, secure storage and certificates |
+| Приложения / аккаунты | Play Store, Play Services/GSF and required WebView/Trichrome dependencies |
+| Домашний экран | Existing CleanYourTV (`com.gathin.tvhome`) stays enabled and primary HOME; Android TV Launcher stays in its current disabled state |
+| Восстановление | Factory data, tvcertificate/tvconfig, MAC/serial, recovery path and user data remain untouched |
 
-## Удержать в образе до аппаратных испытаний
+## Разрешённые 29 APK — только после чистого статического аудита
 
-Следующие пакеты не удалять в первом функционально-полном выпуске:
+Эти пакеты разрешены владельцем для staged removal. CI обязан подтвердить точную идентичность APK, path/size/SHA-256 и отсутствие прямых ссылок в system + vendor. Удаляются только каталоги соответствующих APK в одноразовой staging-копии:
 
-- Голос/доступность: `com.google.android.katniss`, `com.google.android.tts`, `com.google.android.marvin.talkback`.
-- Cast/сопряжение/управление: `com.smartdevice.dtv.icast`, `com.google.android.apps.mediashell`, `com.google.android.tv.remote.service`, `com.android.companiondevicemanager`.
-- OEM TV и воспроизведение: `com.smartdevice.livetv`, `com.tianci.localmedia`, `com.smartdevice.myapp`, `com.smartdevice.duplebluetooth`.
-- DRM/стриминг: `com.netflix.ninja`, `com.mstar.netflixobserver`, `com.mediatek.partner.netflix`, Prime Video, YouTube / YouTube Music и Google video components.
-- Setup/сертификация/служебные функции: `com.mstar.android.tv.disclaimercustomization`, `android.autoinstalls.config.SW`, Google Partner Setup, One Time Initializer, `com.google.android.sss.authbridge`.
-- Ввод/резервное копирование: Gboard, User Dictionary Provider, Local Transport и Shared Storage Backup.
-- Домашний экран/откат: штатный Google TV Launcher, оба customizer, Swaiot Home TV до завершения теста CleanYourTV cold boot и rollback.
-- Звук/атмосфера/дополнительные режимы: Bluetooth Audio Utility, Google Backdrop/Ambient и остальные OEM-службы неизвестного назначения.
+- `com.google.android.play.games`
+- `com.google.android.videos`
+- `com.amazon.amazonvideo.livingroom`
+- `com.smartdevice.epopplayer`
+- `com.liskovsoft.leankeyboard`
+- `com.smartdevice.tvworkwithalexa`
+- `com.smartdevice.recommendation`
+- `com.netflix.ninja`
+- `com.mstar.netflixobserver`
+- `com.mediatek.partner.netflix`
+- `com.qjy.browser`
+- `com.security.SwaiotTV`
+- `com.Smartdevice.emanual`
+- `com.google.android.youtube.tv`
+- `com.smartdevice.acr.recommendation`
+- `com.sky.market`
+- `fusion.android.tv.demo`
+- `com.facebook.katana`
+- `com.android.dreams.basic`
+- `com.google.android.backdrop`
+- `com.android.htmlviewer`
+- `com.android.wallpaperbackup`
+- `com.android.printspooler`
+- `com.google.android.syncadapters.calendar`
+- `com.android.deskclock`
+- `com.google.android.tvrecommendations`
+- `com.google.android.tv.bugreportsender`
+- `com.google.android.feedback`
+- `com.google.android.sss.authbridge`
 
-Это hold-list, а не утверждение, что каждый пакет обязательно нужен во всех режимах. Снимать hold можно только после проверки manifest/native references и соответствующего сценария на физическом телевизоре.
+Важно: удаление приложений Netflix, Prime Video, YouTube TV и связанных с ними launch/observer APK не означает удаление Widevine/HDCP, common codecs, MediaCodec, audio/video HAL или общих TVInput/network components. Эти компоненты сохраняются.
 
-## Минимальный список на удаление в первом staging-проходе
+## Четыре APK — после функциональных испытаний на этом телевизоре
 
-Файл `trim-safe-package-ids.txt` содержит только очевидные рекламные/рекомендательные/демонстрационные пакеты:
+- `com.android.providers.userdictionary` — проверить Gboard, ввод и автокоррекцию.
+- `com.smartdevice.dtv.icast` — проверить OEM Cast/iCasting и передачу контента.
+- `com.mstar.android.tv.disclaimercustomization` — проверить disclaimer/setup, региональные сообщения и соответствие.
+- `com.smartdevice.duplebluetooth` — проверить Bluetooth pairing, A2DP/audio routing и синхронизацию звука.
 
-- Facebook Watch — `com.facebook.katana`.
-- Daily Play — `com.smartdevice.recommendation`.
-- ARC Recommendation — `com.smartdevice.acr.recommendation`.
-- Retail Display Demo — `fusion.android.tv.demo`.
+До выполнения сценариев эти четыре APK остаются в образе. Статический аудит не заменяет проверку на физическом устройстве.
 
-Даже эти четыре пакета staged-remove только при отсутствии прямых package references в оставшейся системе. Если найдено обращение, сборка блокируется. Отсутствие текстовых ссылок само по себе не доказывает отсутствие динамической зависимости.
+## Что не разрешено удалять (11 inventory hold)
 
-Oceanus Demo / Market (`com.sky.market`) пока сохраняется: до подтверждения замены OEM App Market удалять его нельзя.
+Следующие inventory-записи не входят в разрешённые 33 и должны остаться:
+- `com.google.android.youtube.tvmusic`
+- `com.tianci.localmedia`
+- `com.google.android.katniss`
+- `com.google.android.tts`
+- `com.google.android.marvin.talkback`
+- `com.google.android.tv.remote.service`
+- `com.android.localtransport`
+- `com.android.sharedstoragebackup`
+- `com.android.companiondevicemanager`
+- `com.smartdevice.myapp`
+- `android.autoinstalls.config.SW`
 
-## Ранее запрошенные дополнительные удаления
+Также не добавлять к удалению никакие другие APK или файлы, не одобренные владельцем.
 
-CastPlay/iCasting и Vendor Disclaimer остаются в прошивке до идентификации функции и тестов. Cast/iCasting может обслуживать передачу изображения; disclaimer может быть связан с региональной/сертификационной конфигурацией. Удалять их только по названию небезопасно.
+## Существующие настройки и ограничения
 
-Все 11 пакетов группы functional-tests остаются на месте до тестов доступности, remote, Cast, Bluetooth pairing, Gboard, setup и recovery. Они не входят в первый trim list.
+- CleanYourTV уже выбран основным HOME; не сбрасывать его данные и не переназначать HOME.
+- Android TV Launcher уже отключён; не включать обратно.
+- RAM Cleaner остаётся в том состоянии, в котором его установил владелец; не включать в прошивку, не форсировать установку/обновление.
+- Не менять MEMC/FRC, Factory Menu, PQ/AQ, EDID, Overscan, TCON, gamma/timing, NVRAM или panel calibration.
+- Не менять governor, scheduler, LMK, thermal policy, SurfaceFlinger, MediaCodec, GPU carveout/CMA или zRAM без измерений и плана отката.
+- Не использовать агрессивный task-killer; не переносить swap на eMMC.
+- Не стирать userdata и не менять GPT.
 
-## Dynamic System Updates
+## Результат
 
-`com.android.dynsystem` сохраняется в системном образе. Для выполнения отдельного пользовательского распоряжения предусмотрен обратимый ADB disable/enable. Это не удаляет APK, не уменьшает образ и не заменяет штатный MStar UPDATE.
-
-## Release gate
-
-Никакой изменённый system image не объявляется готовым UPDATE до:
-
-1. byte-exact инвентаризации и хэшей;
-2. статического reverse-dependency / native-string review;
-3. проверки ext4 и Android super metadata;
-4. подтверждения OEM signing/update-verifier compatibility;
-5. доказанного пути без стирания userdata;
-6. физического теста Live TV, тюнера, HDMI/CEC/ARC, 4K60/HDR, MEMC/FRC, аудио/DTS, Bluetooth, Wi-Fi, Cast/DLNA, USB playback, Google voice/search, Play Store, Netflix/DRM, phone remote, setup, cold boot и recovery.
-
-**Результат:** приоритет — полная функциональность и стабильность. Никаких безусловных удалений функциональных компонентов ради цифры экономии.
+Цель — полная штатная функциональность при минимальном APK-наборе. Текущая offline staging-сборка не прошивается. OEM signing/update-verifier, сохранение userdata и recovery остаются обязательными блокерами релиза.

@@ -63,40 +63,52 @@ jobs:
           import json
           from pathlib import Path
 
-          expected = set(json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())["remove_after_dependency_audit"])
           manifest = json.loads(Path("firmware-overlay/apk-cleanup-manifest.json").read_text())
+          static = set(manifest["remove_after_dependency_audit"])
+          expected = static
+          expected_functional = {
+              "com.android.providers.userdictionary",
+              "com.mstar.android.tv.disclaimercustomization",
+              "com.smartdevice.dtv.icast",
+              "com.smartdevice.duplebluetooth",
+          }
+          functional = set(manifest["remove_after_functional_tests"])
+          approved = set(manifest.get("owner_approved_remove", []))
+          review_scope = set(manifest.get("review_scope_packages", []))
           safe = {
               line.strip()
               for line in Path("firmware-overlay/trim-safe-package-ids.txt").read_text().splitlines()
               if line.strip() and not line.lstrip().startswith("#")
           }
-          approved = set(manifest.get("owner_approved_remove", []))
-          review_scope = set(manifest.get("review_scope_packages", []))
           assert len(approved) == 33, f"Expected 33 owner-approved targets, got {len(approved)}"
-          assert expected <= approved, "Staging allow-list must be a subset of owner approval"
-          assert len(expected) == 29, f"Expected 29 statically auditable targets, got {len(expected)}"
-          assert review_scope == expected, f"Manifest staging-scope mismatch: {sorted(review_scope)}"
-          assert set(manifest.get("remove_after_dependency_audit", [])) == expected
-          functional = set(manifest.get("remove_after_functional_tests", []))
-          assert functional == {
-              "com.android.providers.userdictionary",
-              "com.mstar.android.tv.disclaimercustomization",
-              "com.smartdevice.dtv.icast",
-              "com.smartdevice.duplebluetooth",
-          }, f"Unexpected exact-device test gate: {sorted(functional)}"
-          assert not (approved & set(manifest.get("review_hold_not_approved_for_removal", [])))
+          assert len(static) == 29, f"Expected 29 static-audit targets, got {len(static)}"
+          assert functional == expected_functional, f"Unexpected exact-device test gate: {sorted(functional)}"
+          assert len(functional) == 4 and static.isdisjoint(functional)
+          assert static | functional == approved, "The 29+4 groups must exactly equal owner approval"
+          assert safe == static, "Staging allow-list must exactly match the 29 static-audit targets"
+          assert review_scope == static, f"Manifest review-scope mismatch: {sorted(review_scope)}"
           audit = manifest["measured_apk_size_audit"]
-          records = {}
-          for group in ("remove_after_dependency_audit", "remove_after_functional_tests"):
-              records.update(audit[group]["packages"])
+          static_group = audit["remove_after_dependency_audit"]
+          functional_group = audit["remove_after_functional_tests"]
+          hold_group = audit["review_hold_not_approved_for_removal"]
+          assert set(static_group["packages"]) == static
+          assert set(functional_group["packages"]) == functional
+          assert static_group["package_count"] == 29 and functional_group["package_count"] == 4
+          assert int(static_group["total_bytes"]) == 517165075
+          assert int(functional_group["total_bytes"]) == 8940872
+          hold_ids = set(manifest.get("review_hold_not_approved_for_removal", []))
+          assert set(hold_group["packages"]) == hold_ids
+          assert len(hold_ids) == hold_group["package_count"] == 11
+          records = {**static_group["packages"], **functional_group["packages"]}
           total = 0
-          for package in expected:
+          for package in static:
               row = records[package]
               assert int(row["size_bytes"]) > 0
               digest = row.get("sha256", "")
               assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest.lower())
               total += int(row["size_bytes"])
-          assert total == manifest["review_scope_apk_bytes"]
+          assert total == manifest["review_scope_apk_bytes"] == 517165075
+          assert not (approved & hold_ids)
 
           # Keep the written release policy aligned with the actual copy-only staging workflow.
           readme = Path("firmware-overlay/TRIM_STAGING_README_RU.md").read_text(encoding="utf-8")
@@ -105,14 +117,14 @@ jobs:
           workflow = Path(".github/workflows/tesla-s906-read-only-audit.yml").read_text(encoding="utf-8")
           for package in expected:
               assert package in readme, f"Staging README does not document {package}"
-              assert package in workflow, f"Staging workflow missing exact package guard {package}"
+          assert "trim-safe-package-ids.txt" in workflow
           for marker in ("LAB ONLY", "NOT FLASHABLE", "staging/system_trimmed.img",
                          "Исходный BIN", "не изменяются"):
               assert marker.lower() in readme.lower(), f"Staging README missing marker: {marker}"
           assert "не производит system.img" not in readme.lower()
           assert "одноразовой копии" in matrix.lower()
           assert "НЕ прошивается" in matrix
-          assert "трёх APK" in gate
+          assert "29 APK" in gate
           assert 'sudo python3 firmware-overlay/tools/stage_trimmed_system.py' in workflow
           assert 'mount -t ext4 -o loop,ro,noload "$SYSTEM"' in workflow
           assert "reference_blocked_packages" in workflow
@@ -123,10 +135,11 @@ jobs:
           assert 'cmp -s "$SOURCE_SYSTEM" "$STAGED_SYSTEM"' in workflow
           assert '"$GITHUB_WORKSPACE/staging/system_trimmed.img"' in workflow
           assert "TESLA-S906-dependency-audit-NOT-FLASHABLE" in workflow
-          print(f"PASS: 33 owner-approved targets; 29 packages in static-audit/staging scope ({total} source APK bytes).")
+          print(f"PASS: 33 owner-approved targets = 29 static-audit ({total} APK bytes) + 4 functional-test gated targets.")
           print("PASS: direct references block before system copy; any approved staging remains a disposable offline copy.")
           print("PASS: docs, source checks, protected-package verification and NOT FLASHABLE labels agree.")
-          print("PASS: owner intent and technical staging gates are separate; original image remains immutable.")
+          print("PASS: 11 unapproved inventory entries remain on hold; owner intent and staging gates stay separate.")
+          print("PASS: original BIN/system image remains immutable; any staged image is NOT FLASHABLE.")
           PY
 
   read-only-apk-audit:
