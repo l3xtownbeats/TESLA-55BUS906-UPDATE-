@@ -277,3 +277,63 @@ SHA-256 1032-байтового ключевого блока верхнего v
 ### 10.6. Итог и приоритет
 
 Архив проверен и распакован. Это полезная добавка к system.zip, но он не содержит готового root, полного vendor-раздела или исполняемого сервиса обновления. Наиболее перспективная задача — найти реализацию HIDL-сервисов IMtkTvApi и IMtkDmCommon, а также их init/VINTF/SELinux-конфигурацию, чтобы определить UID/domain и ограничения Binder-вызовов. Пока root не получен; разделы устройства не изменялись.
+
+
+## 11. Анализ дополнительного архива system 3.7z (10.12.2026)
+
+Архив скачан из GitHub raw, протестирован 7-Zip и распакован. Проверка завершилась Everything is Ok.
+
+- Размер архива: 30,823 байта.
+- SHA-256 архива: 16b616b761ddc6c76b3362ce061f01189852c60a9924eac87e54b85589623071.
+- Git blob SHA: 4b7932f277d0eb0f69e2adfbb3941e66b2f0ef06.
+- В архиве ровно 2 файла, суммарно 106,920 байт.
+- Оба файла — 32-bit ARM EABI5 ELF shared libraries, stripped.
+
+### 11.1. Состав и SHA-256
+
+- android.hardware.oemlock@1.0.so — 70,296 B — SHA-256 a462b59c24cd397710dac220c7b2ef933b6b5858274d33eb7f0a1ec95b10625c
+- oemnetd_aidl_interface-cpp.so — 36,624 B — SHA-256 32e3e869648203eba099d614dec325d43d67d8da5fc23a5711da7e4ec5f30284
+
+### 11.2. OEM unlock HIDL API — важная находка
+
+В android.hardware.oemlock@1.0.so подтверждён стандартный Android HIDL IOemLock V1.0 интерфейс с методами:
+- isOemUnlockAllowedByDevice()
+- setOemUnlockAllowedByDevice(bool)
+- isOemUnlockAllowedByCarrier()
+- setOemUnlockAllowedByCarrier(bool, signature)
+- getService() и registerAsService()
+
+Также присутствуют BpHwOemLock client proxy и BnHwOemLock Binder transaction dispatch wrappers.
+
+Критически важно: этот файл — библиотека интерфейса HIDL (client/server transport stubs), а не реализация OEM lock HAL. Он не содержит подтверждённой логики изменения состояния bootloader, проверки carrier signature или записи состояния в RPMB. Наличие метода setOemUnlockAllowedByDevice не означает, что он доступен приложению или что его вызов разрешит unlock.
+
+Связь с ранее найденным MBOOT:
+- MBOOT содержит fastboot-команды get_unlock_ability, unlock и unlock_critical.
+- MBOOT содержит обработку device_state и команду set_device_state; help-строка указывает значения lock=1, unlock=0.
+- AVB/RPMB и защита записи для locked state присутствуют в MBOOT.
+- Теперь подтверждено, что в системном ПО также имеется стандартный OEM lock API, предназначенный для согласования разрешения OEM unlock с bootloader.
+
+Это делает OEM unlock HAL конкретной целью дальнейшего анализа, но фактическое разрешение unlock на данном телевизоре ещё не установлено.
+
+### 11.3. oemnetd AIDL interface
+
+oemnetd_aidl_interface-cpp.so содержит интерфейс com.android.internal.net.IOemNetd и unsolicited event listener. В клиентской обвязке подтверждены методы:
+- isAlive()
+- registerOemUnsolicitedEventListener()
+
+В этой библиотеке не обнаружены интерфейсные методы записи разделов, изменения OEM lock или запуска shell. Это Binder/AIDL interface library, а не реализация самого oemnetd.
+
+### 11.4. Зависимости и границы доказанного
+
+android.hardware.oemlock@1.0.so зависит от libhidlbase, libhidltransport, libhwbinder, liblog, libutils, libcutils, libc++ и libc. Отдельная реализация HAL, её init rc, VINTF manifest и SELinux hwservice_contexts в архив не входят.
+
+Следующие необходимые артефакты:
+- бинарник реализации android.hardware.oemlock@1.0-service (название условное, точное имя нужно найти в vendor image);
+- соответствующий vendor/etc/init/*.rc;
+- vendor/etc/vintf/manifest*.xml;
+- vendor/etc/selinux/vendor_hwservice_contexts и vendor policy;
+- данные реализации HAL, показывающие backend хранения состояния (RPMB/secure info/TEE).
+
+### 11.5. Вывод
+
+Архив system 3.7z содержит не root-инструменты, а две интерфейсные библиотеки. Самая ценная находка — OEM lock HIDL API, который логически связан с уже исследованным MBOOT Fastboot/AVB unlock path. Это подтверждает наличие программного интерфейса управления OEM unlock в образе ПО, но не подтверждает, что функция включена или доступна на конкретном устройстве. Никаких вызовов HAL, изменений состояния, разблокировки или записи в разделы не выполнялось. ROOT не получен.
