@@ -337,3 +337,90 @@ android.hardware.oemlock@1.0.so зависит от libhidlbase, libhidltranspor
 ### 11.5. Вывод
 
 Архив system 3.7z содержит не root-инструменты, а две интерфейсные библиотеки. Самая ценная находка — OEM lock HIDL API, который логически связан с уже исследованным MBOOT Fastboot/AVB unlock path. Это подтверждает наличие программного интерфейса управления OEM unlock в образе ПО, но не подтверждает, что функция включена или доступна на конкретном устройстве. Никаких вызовов HAL, изменений состояния, разблокировки или записи в разделы не выполнялось. ROOT не получен.
+
+## 12. Повторный разбор уже предоставленного Download.zip и vendor-аудита (10.12.2026)
+
+Архив повторно извлечён из публичного репозитория без запроса повторной загрузки от пользователя.
+
+- Download.zip: 1,494,243 байта.
+- SHA-256: 46867e1990c2172aa86c1ca12a5e2c3986e22f0a5b5e336a23f8d102f4eaa3f9.
+- Внутри есть два набора аудита: SW4H_TOTAL_SCAN и SW4H_MAXIMUM_AUDIT.
+- В SW4H_MAXIMUM_AUDIT_20261208_233437.tar.gz найдены ранее не разобранные отчёты 121_VENDOR_FILE_LIST.txt (42,923 байта), 126_INIT_FILE_LIST.txt (3,722 байта) и 131_INIT_CONFIG.txt (6,036 байт). Это уже предоставленные данные; повторный запрос файлов не нужен.
+
+### 12.1. Подтверждённая vendor-сторона
+
+121_VENDOR_FILE_LIST.txt подтверждает наличие путей:
+- /vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so;
+- /vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so;
+- /vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so и -cwrapper.so;
+- /vendor/lib/vendor.mediatek.tv.mtkdmservice@1.0_vendor.so;
+- /vendor/lib/vendor.mediatek.tv.mtkmtalservice@1.0.so;
+- /vendor/lib/vendor.mediatek.tv.mtkrm@1.0_vendor.so;
+- /vendor/etc/init/vendor.mediatek.tv.mtktvfactory@1.0-service.rc;
+- /vendor/etc/init/vendor.mediatek.tv.mtktvapi@1.0-service.rc;
+- /vendor/etc/init/vendor.mediatek.tv.mtkdmservice@1.0-service.rc;
+- /vendor/etc/init/factory_svc.rc;
+- /vendor/etc/selinux/vendor_hwservice_contexts;
+- /vendor/etc/selinux/vendor_sepolicy.cil;
+- /vendor/etc/vintf/manifest.xml.
+
+Задача поиска vendor HAL-исполнителей и конфигураций частично закрыта на уровне инвентаризации: теперь известны точные имена нескольких сервисов, их библиотек, init-файлов, SELinux policy/context-файлов и VINTF manifest. Содержимое самих ELF-служб, manifest и vendor policy ещё не извлечено и не реверсировано.
+
+### 12.2. Новый высокоприоритетный кандидат: root factory services
+
+Отчёт 106_PROCESSES.txt фиксирует работающие процессы:
+- vendor.mediatek.tv.mtktvfactory@1.0-service — UID root;
+- factory_svc — UID root;
+- vendor.mediatek.tv.mtktvapi@1.0-service — UID system;
+- vendor.mediatek.tv.mtkdmservice@1.0-service — UID system;
+- vendor.mediatek.tv.mtkmtalservice@1.0-service — UID system;
+- vendor.mediatek.tv.mtkrm@1.0-service — UID system.
+
+131_INIT_CONFIG.txt содержит точное объявление:
+
+    service factory_svc /factory/bin/factory_svc
+        class core
+        user root
+        group system drmrpc root shell
+        seclabel u:r:factory_service:s0
+
+Это подтверждает наличие работающей root-службы Factory и её SELinux-домена factory_service. Также подтверждён root-процесс MediaTek TV Factory HIDL service. Это новая приоритетная поверхность для статического исследования интерфейсов, команд, Binder/HIDL методов и проверок полномочий. Сам факт работы процесса от root не доказывает уязвимость или возможность получить shell/root из приложения. Никаких команд этим службам не отправлялось.
+
+### 12.3. Конфигурация MStar и OEM property
+
+В /vendor/etc/init/init.fusion.rc найдена реакция:
+
+    on property:ro.vendor.mtk.oem.lock=1
+        setprop ro.oem.key1 ${ro.vendor.mtk.oem.key}
+
+Это доказывает наличие vendor property hook для OEM key/config. Нельзя автоматически трактовать ro.vendor.mtk.oem.lock=1 как разрешение разблокировки Android bootloader: в доступном фрагменте это только передача OEM key в ro.oem.key1. Связь с Fastboot get_unlock_ability и RPMB ещё не установлена.
+
+### 12.4. OEM LOCK HAL: уточнение по фактической инвентаризации
+
+В инвентаризации /vendor и списке vendor init-файлов не найдено имя реализации android.hardware.oemlock@1.0-service или другого явно названного OEM LOCK service. Это согласуется с тем, что system 3.7z содержал только интерфейсную библиотеку android.hardware.oemlock@1.0.so, а не service implementation.
+
+Ограничение доказательства: отчёт — это список доступных/обнаруженных файлов, а не полный дамп каждого раздела. Поэтому вывод: «OEM LOCK service не обнаружен в предоставленной vendor-инвентаризации», а не абсолютное доказательство отсутствия реализации во всех разделах.
+
+### 12.5. OEM partition и доступ к ней
+
+- /oem в аудите отвечает Permission denied.
+- 122_OEM_FILE_LIST.txt в Maximum Audit пустой (0 байт).
+- /sys/class/block/mmcblk0p31 присутствует в отчёте sysfs, но отчёт не содержит читаемых значений start / size для вычисления границ раздела.
+- Следовательно, точные смещение/размер OEM из этого аудита пока не получены. Не угадывать offset и не вырезать раздел наугад.
+
+### 12.6. Полный RAR набор и MBOOTBAK
+
+- Все 37 RAR5 томов скачаны в исследовательское окружение; нестандартный part022.rar сопоставлен ожидаемому имени.
+- Официальный RAR 7.23 проверил набор: All OK.
+- Потоковая распаковка без сохранения полного BIN подтвердила полный размер полезной нагрузки: 2,583,703,552 байта.
+- Ранее предполагаемое смещение MBOOTBAK (0xAA847000) выходит за конец этого update BIN. Поэтому MBOOTBAK нельзя вырезать из данного файла обновления по этому смещению; его наличие в отдельном разделе устройства подтверждено картой разделов, но образ backup bootloader в update payload не найден.
+
+### 12.7. Обновлённый приоритет дальнейшей работы
+
+1. Получить из firmware payload точные бинарники vendor.mediatek.tv.mtktvfactory@1.0-service, factory_svc и связанные mtktvfactory реализации; провести статический анализ экспортируемых HIDL/Binder интерфейсов и входных проверок.
+2. Извлечь фактические factory_svc.rc, vendor.mediatek.tv.mtktvfactory@1.0-service.rc, vendor_hwservice_contexts, vendor_sepolicy.cil и manifest.xml из firmware payload, сопоставить UID/domain и разрешённые вызовы.
+3. Исследовать OEM-раздел только после получения проверенных start / size из partition table/update metadata или доверенного источника.
+4. Продолжить MBOOT unlock-handler reverse engineering; не считать ro.vendor.mtk.oem.lock доказательством bootloader unlock.
+5. Не прошивать и не менять MBOOT, vbmeta, RPMB или OEM без подтверждённой резервной копии и плана восстановления.
+
+Итог: получена новая и более конкретная зацепка — root Factory HIDL service и root factory_svc, а также точные vendor init/SELinux/VINTF пути. Это заметно сужает дальнейший поиск. ROOT по-прежнему не получен; разделы устройства не изменялись.
