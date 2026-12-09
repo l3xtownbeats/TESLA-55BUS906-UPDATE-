@@ -197,3 +197,83 @@ SHA-256 1032-байтового ключевого блока верхнего v
 4. реализация службы `IMtkTvApi` и `IMtkDmCommon` (обычно vendor executable / HAL service), а не только клиентская HIDL-библиотека.
 
 **Статус после анализа system.zip: root не получен; разделы устройства не изменялись.** Следующий этап — read-only анализ vendor-сервиса обновления/монтирования и его проверок полномочий.
+
+
+## 10. Анализ дополнительного архива system 2.7z (10.12.2026)
+
+Архив скачан из GitHub raw и успешно проверен 7-Zip (Everything is Ok).
+
+- Путь: system 2.7z
+- Размер: 696,734 байта.
+- SHA-256: b88b3a8c35ba23dcfc8b8771420448f9ac9ffc9bf186c921477988e191808964.
+- Содержимое: 10 файлов, 3 каталога; распакованный размер 3,383,722 байта.
+- Это не полный system/vendor-раздел, а небольшой набор vendor HAL-библиотек и сертификат.
+
+### 10.1. Состав
+
+- vendor.mediatek.tv.mtktvapi@1.0.so — 2,283,612 B
+- vendor.mediatek.tv.mtkdmservice@1.0.so — 215,772 B
+- vendor.mediatek.tv.mtkmtalservice@1.0.so — 263,196 B
+- vendor.mediatek.tv.mtkrm@1.0.so — 148,996 B
+- vendor.mediatek.tv.cmpb@1.0.so — 244,148 B
+- vendor.mediatek.tv.Mm.Mm.mtktvfapicustom@1.0.so — 97,552 B
+- vendor.mediatek.tv.mtktvapicustom@1.0.so — 93,264 B
+- libavservices_minijail_vendor.so — 15,332 B
+- libmtkmtalservice_hwbinder_vendor.so — 20,272 B
+- vendor/google_mediatek/security/releasekey.x509.pem — 1,578 B
+
+Все восемь ELF-библиотек — 32-bit ARM EABI5, динамические shared objects, stripped. Это согласуется с 32-битным userspace устройства.
+
+### 10.2. Интерфейс обновления ТВ
+
+В vendor.mediatek.tv.mtktvapi@1.0.so обнаружены HIDL-обработчики/интерфейсные символы, относящиеся к:
+- upgrade_start
+- upgrade_trigger
+- upgrade_set
+- oad_start_flash
+- set_pkg_pathname
+- oad_get_datainfo
+- oad_stop_download
+- oad_clear_version
+
+Это подтверждает наличие в API телевизионной платформы интерфейсов запуска обновления и OAD-flash. Библиотека содержит сгенерированные HIDL Bp/Bn/transport-обвязки; найденные BnHw функции — диспетчеризация Binder/HIDL-вызовов, а не доказанная реализация привилегированной операции. В этом архиве нет исполняемого файла самого vendor-сервиса, его init rc, VINTF manifest или SELinux service_contexts. Поэтому пока неизвестны:
+- какой процесс реализует IMtkTvApi;
+- под каким UID/domain он работает;
+- кто имеет право вызывать методы;
+- какие проверки подписи/пакета выполняются перед записью;
+- можно ли вызвать методы из непривилегированного приложения.
+
+### 10.3. Интерфейс управления устройствами и томами
+
+В vendor.mediatek.tv.mtkdmservice@1.0.so обнаружены методы IMtkDmCommon, включая:
+- mtk_hidl_dm_mount_volume, mtk_hidl_dm_mount_volume_ex;
+- mtk_hidl_dm_umount_volume, mtk_hidl_dm_umount_device;
+- mtk_hidl_dm_mount_iso, mtk_hidl_dm_mount_iso_ex, mtk_hidl_dm_umount_iso;
+- mtk_hidl_dm_format_volume, mtk_hidl_dm_parted_disk;
+- mtk_hidl_dm_check_volume;
+- mtk_hidl_dm_get_device_list, mtk_hidl_dm_get_device_content, mtk_hidl_dm_get_mount_point;
+- mtk_hidl_dm_set_sys_property.
+
+Это интерфейсные методы HIDL для операций с томами/устройствами. Наличие названий методов не доказывает, что они доступны обычному приложению или что можно произвольно монтировать/форматировать разделы. Требуется исследовать реализацию сервиса и политики доступа; никаких вызовов, форматирования или записи на устройство не выполнялось.
+
+### 10.4. Minijail и сертификат
+
+- libavservices_minijail_vendor.so зависит от libminijail.so; экспортирует SetUpMinijail и WritePolicyToPipe, использует minijail_enter, minijail_no_new_privs, minijail_use_seccomp_filter. Это подтверждает наличие механизма sandbox/seccomp для соответствующего AV service, но не показывает, какие именно процессы и правила применяются без конфигурации сервиса и policy-файлов.
+- releasekey.x509.pem: self-signed сертификат MediaTek Android TV. Subject/Issuer: C=TW, ST=TW, L=TW, O=MediaTek Inc., OU=Home Entertainment BU, CN=MediaTek Android TV. SHA-256 fingerprint сертификата: F3:C7:CB:27:3F:C0:E3:5E:2B:35:E4:2D:30:48:2E:D0:1F:E3:1C:81:7A:6D:BA:31:1D:A2:08:8E:52:8D:30:93. Не установлено, что этот сертификат является AVB root key или ключом подписи конкретной прошивки; сопоставление с vbmeta-ключом не выполнялось.
+
+### 10.5. SHA-256 извлечённых файлов
+
+- libavservices_minijail_vendor.so: 364245e219d099ea7b35eed20b63bfa8c9f0ddf0f160367a3dc50e67b7957b10
+- libmtkmtalservice_hwbinder_vendor.so: 6b800319b2e2389126ae4ae7b1f65eda547b4aa8dad2f1d2ea2f51c846b53b85
+- vendor.mediatek.tv.cmpb@1.0.so: 94f35efeb7944b18717f315509382090476e8c96429cfc9f66618fab526c2c1a
+- vendor.mediatek.tv.Mm.Mm.mtktvfapicustom@1.0.so: 1ae0c2b62f267d1100cb591ba24c7acb7d94050587e0e6406a590ac608accf04
+- vendor.mediatek.tv.mtkdmservice@1.0.so: c2bfafa042d7a77cdc2cbaee7110ced686cb5034748395493a392cc2f3f02d82
+- vendor.mediatek.tv.mtkmtalservice@1.0.so: f4c42f68475e06caac581d883e1787744975ca645581569082123a4afa2df059
+- vendor.mediatek.tv.mtkrm@1.0.so: 46953223b22ce8fa68d86806182698f4c04706411b0559ed84d8919c7123c14a
+- vendor.mediatek.tv.mtktvapi@1.0.so: 6afa8c30c680897d073c62b60973b5b96dd17b8548c2d3edda1805c6354466fc
+- vendor.mediatek.tv.mtktvapicustom@1.0.so: aec51cf537925715631c23ad3bd9f70c8bd2bd9ca1cd821e8dc9461684291140
+- releasekey.x509.pem: 7cf58a67b1f7c2c6a021356a03e7c589a0f68789d4ae13bc125a4930ecfd9123
+
+### 10.6. Итог и приоритет
+
+Архив проверен и распакован. Это полезная добавка к system.zip, но он не содержит готового root, полного vendor-раздела или исполняемого сервиса обновления. Наиболее перспективная задача — найти реализацию HIDL-сервисов IMtkTvApi и IMtkDmCommon, а также их init/VINTF/SELinux-конфигурацию, чтобы определить UID/domain и ограничения Binder-вызовов. Пока root не получен; разделы устройства не изменялись.
