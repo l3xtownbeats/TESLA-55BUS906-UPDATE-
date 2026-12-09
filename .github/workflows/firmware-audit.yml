@@ -274,6 +274,42 @@ jobs:
               strings -a -n 6 "$WORK/unixtract/MBOOT.bin" | grep -Ei "secure|signature|rsa|sha[0-9]|hash|verify|tvcertificate|hashkey|vbmeta|boot.?verify|rollback" | head -n 180 || true
             fi
             echo
+            echo "=== MStar Customer Key Bank raw binary scan (read-only) ==="
+            python3 - "$WORK/unixtract/MBOOT.bin" "$WORK/unixtract/MBOOTBAK.bin" <<'PY'
+          import hashlib, sys
+          from pathlib import Path
+
+          magic = b"Mstar.Key.Bank.."
+          bank_size = 0x450
+          for name in sys.argv[1:]:
+              p = Path(name)
+              print(f"--- {p.name} ---")
+              if not p.is_file():
+                  print("MISSING")
+                  continue
+              data = p.read_bytes()
+              print(f"size={len(data)} sha256={hashlib.sha256(data).hexdigest()}")
+              offsets = []
+              pos = 0
+              while True:
+                  pos = data.find(magic, pos)
+                  if pos < 0:
+                      break
+                  offsets.append(pos)
+                  pos += 1
+              print(f"magic={magic!r} occurrences={len(offsets)}")
+              for marker in offsets:
+                  start = marker - (bank_size - len(magic) - 4)
+                  print(f"marker_offset=0x{marker:X} candidate_bank_start=0x{start:X} candidate_size=0x{bank_size:X}")
+                  if start >= 0 and start + bank_size <= len(data):
+                      bank = data[start:start + bank_size]
+                      print(f"candidate_sha256={hashlib.sha256(bank).hexdigest()} marker_at_bank_offset=0x{marker-start:X}")
+              for off in (0x168E00, 0x169E00):
+                  if off + bank_size <= len(data):
+                      block = data[off:off + bank_size]
+                      print(f"reference_offset=0x{off:X} nonzero={sum(b != 0 for b in block)}/{bank_size} sha256={hashlib.sha256(block).hexdigest()} magic_present={magic in block}")
+          PY
+            echo
             echo "=== MStar update script operations ==="
             if [[ -s "$WORK/unixtract/_script.bin" ]]; then
               strings -a "$WORK/unixtract/_script.bin" | grep -Ei "^(mmc |setenv |createMbootBak)|tvcertificate|tvconfig|vbmeta|mboot|upgrade|hashkey|signature|secure" | head -n 220 || true
