@@ -149,3 +149,51 @@ SHA-256 1032-байтового ключевого блока верхнего v
 
 ---
 *Журнал ведёт историю доказанных результатов. Гипотезы и неподтверждённые состояния явно помечаются и не считаются готовым root.*
+
+
+## 9. Анализ пользовательского архива system.zip (10.12.2026)
+
+Получен из личной библиотеки ChatGPT файл `system.zip`.
+
+- Размер ZIP: 123,286,230 байт.
+- SHA-256: `def812d8dd03b8910607a7fa874a226c0b73ee97c2e83e9a0eef483a0bbaa18d`.
+- Содержимое: 1,323 записи; суммарный распакованный размер 294,784,549 байт.
+- Верхний уровень архива: `bin/`, `etc/`, `framework/`, `lib/`, `product/` и `recovery-from-boot.p`.
+- Это снимок системной части Android (system/product), а не полный набор разделов прошивки: каталога `vendor/`, корневого `init.rc`, `fstab*`, отдельного `vendor_boot.img` и полного корневого образа в архиве нет.
+- ELF-файлы `bin/init`, `bin/run-as`, `bin/toybox` определены как 32-bit ARM, Android API 29; например, Build ID `bin/init`: `57a517c85e26bb13a23a027cb321c229`.
+
+### 9.1. Проверка su и SELinux
+
+- Файлов `su`, `daemonsu`, Magisk, SuperSU или аналогичных root-менеджеров по именам в архиве не найдено.
+- В `etc/selinux/plat_sepolicy.cil` присутствуют декларации `(type su)` (строка 3053) и `(type su_exec)` (строка 3055), а в `etc/selinux/plat_file_contexts` есть метка для предполагаемого пути `/system/xbin/su` (строка 328).
+- При этом CIL содержит ограничение `(neverallow domain su_exec (file (execute execute_no_trans)))` (строка 7384); в доступной платформенной и product CIL не найдено директив `permissive`.
+- В политике домен `su` включён в набор `domain`, но не включён в `coredomain`; отдельные правила запуска `su` из доступного CIL не обнаружены. Сам факт декларации типа `su` не является root-доступом.
+- `service.adb.root`, `ro.adb.secure`, `ro.debuggable` и `ro.secure` присутствуют только как имена свойств в `plat_property_contexts`; значения build properties в архиве отсутствуют. Поэтому фактический режим ADB root по этому ZIP определить нельзя.
+- В архиве отсутствуют runtime-значения и метаданные владельца/контекста устройства; отсутствие файла `su` относится только к содержимому данного архива.
+
+### 9.2. Системные службы и привилегии
+
+- В `etc/init/` обнаружены обычные Android-службы (включая `adbd`-связанные и системные компоненты), но отсутствуют vendor init-скрипты MStar/MediaTek, которые нужны для анализа реальных сервисных процессов TV.
+- В `etc/permissions/privapp-permissions-mediatek.xml` перечислены привилегии для `com.mediatek.wwtv.tvcenter`, включая `MOUNT_UNMOUNT_FILESYSTEMS` и `WRITE_SECURE_SETTINGS`. Это разрешения привилегированного системного пакета, а не доказательство исполнения с UID 0.
+- В доступной политике нет permissive-директив. SELinux остаётся ограничивающим; проверка фактической runtime-политики на телевизоре не заменяется анализом этого ZIP.
+
+### 9.3. Новая перспективная поверхность MStar HIDL
+
+В `lib/vendor.mediatek.tv.mtktvapi@1.0.so` найдены интерфейсные методы:
+- `upgrade_start`, `upgrade_start_download_firmware`, `upgrade_trigger`, `upgrade_start_reboot_upgrade`;
+- `upgrade_check_update`, `upgrade_get_firmware_info`, `upgrade_query_upgrade_result`;
+- `oad_start_flash`, `oad_start_download`, `oad_set_auto_download`.
+
+В `lib/vendor.mediatek.tv.mtkdmservice@1.0.so` найдены HIDL-интерфейсы управления монтированием устройств/томов/ISO. Эти библиотеки являются HIDL-интерфейсными прокси/обвязкой и не содержат доказанной реализации vendor-сервиса или доказательства обхода авторизации. Это **приоритетная область для дальнейшей read-only проверки** по реализации сервиса, его init-скрипту и SELinux service_contexts.
+
+### 9.4. Вывод и недостающие файлы
+
+Архив `system.zip` полезен и проверен. Он не содержит готового root-механизма; найденный `su` — только SELinux-тип/метка, а не исполняемый файл. Самая перспективная новая зацепка — vendor HIDL-интерфейс обновления и управления разделами, но доступная часть содержит только интерфейсные библиотеки.
+
+Для завершения проверки нужны именно vendor-сторона и реальные конфигурации запуска:
+1. `vendor.img` или раздел `vendor` / `vendor_a`;
+2. `vendor/etc/init/*.rc` и `vendor/etc/vintf/manifest*.xml`;
+3. `vendor/etc/selinux/vendor_sepolicy.cil`, `vendor_file_contexts`, `vendor_service_contexts`;
+4. реализация службы `IMtkTvApi` и `IMtkDmCommon` (обычно vendor executable / HAL service), а не только клиентская HIDL-библиотека.
+
+**Статус после анализа system.zip: root не получен; разделы устройства не изменялись.** Следующий этап — read-only анализ vendor-сервиса обновления/монтирования и его проверок полномочий.
