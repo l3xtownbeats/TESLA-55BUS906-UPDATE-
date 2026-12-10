@@ -1,0 +1,5 @@
+service factory_svc /factory/bin/factory_svc
+    class core
+    user root
+    group system drmrpc root shell
+    seclabel u:r:factory_service:s0
