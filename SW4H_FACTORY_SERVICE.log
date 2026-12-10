@@ -1,0 +1,51 @@
+========== FACTORY FILES ==========
+find: ‘/data/factory’: No such file or directory
+
+========== FACTORY DIRECTORY ==========
+ls: cannot access '/data/factory': No such file or directory
+
+========== LIBRARY DEPENDENCIES ==========
+Dynamic section at offset 0x5050 contains 27 entries:
+  Tag        Type           Name/Value
+  0x00000001 (NEEDED)       Shared library: [liblog.so]
+  0x00000001 (NEEDED)       Shared library: [libc++.so]
+  0x00000001 (NEEDED)       Shared library: [libc.so]
+  0x00000001 (NEEDED)       Shared library: [libm.so]
+  0x00000001 (NEEDED)       Shared library: [libdl.so]
+  0x0000000e (SONAME)       Library soname: [libfactory_api.so]
+  0x0000001e (FLAGS)        BIND_NOW 
+  0x6ffffffb (FLAGS_1)      NOW 
+  0x00000011 (REL)          0xc54
+  0x00000012 (RELSZ)        200 (bytes)
+  0x00000013 (RELENT)       8 (bytes)
+  0x6ffffffa (RELCOUNT)     20
+  0x00000017 (JMPREL)       0xd1c
+  0x00000002 (PLTRELSZ)     264 (bytes)
+  0x00000003 (PLTGOT)       0x513c
+  0x00000014 (PLTREL)       REL
+  0x00000006 (SYMTAB)       0x2f4
+  0x0000000b (SYMENT)       16 (bytes)
+  0x00000005 (STRTAB)       0x88c
+  0x0000000a (STRSZ)        966 (bytes)
+  0x6ffffef5 (GNU_HASH)     0x77c
+  0x0000001a (FINI_ARRAY)   0x5000
+  0x0000001c (FINI_ARRAYSZ) 8 (bytes)
+  0x6ffffff0 (VERSYM)       0x6a4
+  0x6ffffffe (VERNEED)      0x71c
+  0x6fffffff (VERNEEDNUM)   3
+  0x00000000 (NULL)         0x0
+
+========== FACTORY LIBRARY FILES ==========
+  1384853   6528 -rw-------   1 u0_a1651 u0_a1651  6675318 Dec 10 05:38 ./SkyFactory.apk
+  1384850     28 -rw-------   1 u0_a1651 u0_a1651    24212 Dec 10 05:38 ./libfactory_api.so
+  1384855     12 -rw-------   1 u0_a1651 u0_a1651     5430 Dec 10 05:38 ./vendor_hwservice_contexts
+  1384857      8 -rw-------   1 u0_a1651 u0_a1651      190 Dec 10 05:38 ./vendor.mediatek.tv.mtktvfactory@1.0-service.rc
+  1384852    692 -rw-------   1 u0_a1651 u0_a1651   701312 Dec 10 05:38 ./vendor.mediatek.tv.mtktvfactory@1.0.so
+  1384856      8 -rw-------   1 u0_a1651 u0_a1651      144 Dec 10 05:38 ./factory_svc.rc
+  1384851    224 -rw-------   1 u0_a1651 u0_a1651   221592 Dec 10 05:38 ./vendor.mediatek.tv.mtktvfactory@1.0-imp.so
+
+========== PROCESS LIST ==========
+  PID TTY          TIME CMD
+18957 ?        00:01:37 com.termux
+19013 pts/28   00:00:00 /data/data/com.termux/files/usr/bin/bash
+23821 pts/28   00:00:00 ps
