@@ -497,3 +497,19 @@ Package Manager audit подтверждает:
 8. `/vendor/etc/vintf/manifest.xml`.
 
 Статус: обнаружена конкретная системная Factory-цепочка с root-процессами и системным Factory APK; уязвимость/путь повышения привилегий пока не доказаны. ROOT не получен, разделы устройства не изменялись.
+
+
+## 14. Дополнительная корреляция Factory процессов и logcat (10.12.2026)
+
+- В live Package Manager dump `com.smartdevice.factory` подтверждён как участник shared UID `android.uid.system/1000`; APK path — `/system/product/app/SkyFactory/SkyFactory.apk`, version 1.2.1, targetSdk 29.
+- В ActivityManager зарегистрирован `com.smartdevice.factory/.service.SkyFactoryService`; ServiceRecord показывает запущенный сервис, но на момент снимка `binder=null`, `requested=false`, `hasBound=false`. Это не доказывает доступность Binder-интерфейса внешним приложениям.
+- Logcat фиксирует вызовы из SkyFactory:
+  - `SkyFactory.onCreate` запускает сервис и выполняет bind;
+  - `FunctionManager$44.onSetValue` инициирует startActivity;
+  - ActivityManager перезапускает `SkyFactoryService` после смерти процесса.
+  Содержимое конкретной команды/параметров в этих строках не раскрыто.
+- Effective install permissions shared UID `android.uid.system` не содержат `MANAGE_USER_OEM_UNLOCK_STATE`, `MANAGE_CARRIER_OEM_UNLOCK_STATE` или `READ_OEM_UNLOCK_STATE`. Строки с этими permission names в другом участке package dump — определения permission либо grant другого пакета; они не являются доказательством OEM unlock прав SkyFactory.
+- `/vendor/bin/MtkRmInitServer` присутствует в vendor inventory, размер 20,448 байт; process dump подтверждает его запуск с UID root и дочерний `[MtkRmServer]`. Это отдельная приоритетная точка статического анализа наряду с Factory HAL.
+- В logcat не найдено явных сообщений с именами `factory_svc`, `mtktvfactory`, `MtkRmInitServer`, `adb_enable` или OEM unlock. Отсутствие совпадений в данном logcat не означает отсутствия команд в бинарниках.
+
+Приоритет статического анализа после получения байтов: (1) `SkyFactory.apk` DEX/manifest; (2) `/factory/bin/factory_svc`; (3) `mtktvfactory@1.0-imp.so` + `libfactory_api.so`; (4) `MtkRmInitServer` и `libMtkRmClient.so`; (5) vendor SELinux/VINTF/init. Ни один из этих implementation targets нельзя заменить анализом HIDL интерфейсной обвязки.
