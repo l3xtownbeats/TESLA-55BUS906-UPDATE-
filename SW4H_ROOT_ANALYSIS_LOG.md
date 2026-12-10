@@ -424,3 +424,76 @@ android.hardware.oemlock@1.0.so зависит от libhidlbase, libhidltranspor
 5. Не прошивать и не менять MBOOT, vbmeta, RPMB или OEM без подтверждённой резервной копии и плана восстановления.
 
 Итог: получена новая и более конкретная зацепка — root Factory HIDL service и root factory_svc, а также точные vendor init/SELinux/VINTF пути. Это заметно сужает дальнейший поиск. ROOT по-прежнему не получен; разделы устройства не изменялись.
+
+
+## 13. Разбор VENDORS.7z, etc2.zip и повторная проверка Factory/OEM (10.12.2026)
+
+### 13.1. Новые архивы проверены
+
+- `VENDORS.7z`: 15,725,804 байта; архив успешно распакован и проверен.
+- `etc2.zip`: 676,013 байт; ZIP успешно прочитан.
+- В `VENDORS.7z` находятся главным образом VNDK-29/VNDK-SP-29 и интерфейсные библиотеки HIDL/AIDL. В нём **не обнаружены** реальные Factory implementation-файлы `vendor.mediatek.tv.mtktvfactory@1.0-imp.so`, `libfactory_api.so`, бинарник `factory_svc`, vendor init rc и vendor SELinux policy.
+- `etc2.zip` содержит стандартные system init fragments и CA/OTA certificates; vendor Factory implementation и vendor policy там также отсутствуют.
+- Ранее полученные `product.7z`, `etc.7z`, `selinux.7z`, `bin.7z`, `system 2.7z`, `system 3.7z` повторно сверены по именам: полный SkyFactory APK и root Factory executable в этих архивах не обнаружены.
+
+### 13.2. Подтверждённая Factory поверхность
+
+Из `SW4H_MAXIMUM_AUDIT/REPORT_20261208_233437` и `SW4H_TOTAL_SCAN/REPORT_20261208_233759`:
+
+- Процесс `vendor.mediatek.tv.mtktvfactory@1.0-service` работает с UID `root`.
+- Процесс `factory_svc` работает с UID `root`.
+- Также UID root имеет `MtkRmInitServer`; дочерний `[MtkRmServer]` виден в process list.
+- `factory_svc.rc` задаёт:
+  
+      service factory_svc /factory/bin/factory_svc
+          class core
+          user root
+          group system drmrpc root shell
+          seclabel u:r:factory_service:s0
+
+- Vendor inventory фиксирует implementation-библиотеки и связанные файлы:
+  - `/vendor/lib/libfactory_api.so` — 24,212 байт;
+  - `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so` — 221,592 байта;
+  - `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so` — 701,312 байт;
+  - `/vendor/etc/init/vendor.mediatek.tv.mtktvfactory@1.0-service.rc`;
+  - `/vendor/etc/selinux/vendor_sepolicy.cil`;
+  - `/vendor/etc/selinux/vendor_hwservice_contexts`;
+  - `/vendor/etc/vintf/manifest.xml`.
+- В опубликованном `VENDORS.7z` перечисленные implementation-файлы не включены. Инвентаризация подтверждает их наличие на устройстве, но не предоставляет байты для реверс-инжиниринга.
+- Раздел `factory_a` существует как `/dev/block/mmcblk0p35`; sysfs-отчёт не содержит читаемых значений `start` и `size`. Не вычислять offset наугад.
+
+### 13.3. SkyFactory — новый важный системный компонент
+
+Package Manager audit подтверждает:
+
+- Пакет: `com.smartdevice.factory`.
+- APK path: `/system/product/app/SkyFactory/SkyFactory.apk`.
+- Version: `1.2.1`, versionCode `1020001`, targetSdk 29.
+- UID: `1000`, shared UID `android.uid.system`.
+- Активный компонент: `com.smartdevice.factory/.service.SkyFactoryService`; Activity Manager показывает работающий ServiceRecord.
+- В package inventory также присутствуют `SkyFactory`, `FilesDialog`, `InstallAPPActivity`, `USBToRs232Receiver`, `CheckAndBurnPanelService`, `SkyHotelCommandService` и Factory broadcast actions.
+- SkyFactory APK отсутствует в опубликованных `product.7z` и других уже исследованных архивах. Поэтому код Java/DEX, exported flags, permission guards, intent handlers и native calls пока не разобраны.
+
+### 13.4. OEM Unlock — проверка прав приложения
+
+- В platform SELinux CIL клиент `hal_oemlock_client` назначен `system_server`; для `untrusted_app*` явно запрещён `find` для `hal_oemlock_hwservice`.
+- В доступном platform VINTF manifest не обнаружена регистрация OEM Lock service; в vendor file inventory также не найдено явно названного OEM Lock service implementation.
+- `android.hardware.oemlock@1.0.so` из предыдущего архива остаётся только HIDL interface/client wrapper, не implementation.
+- Package Manager показывает OEM unlock permissions как системные permission definitions, но в effective install permissions shared UID `android.uid.system` не найдено `MANAGE_USER_OEM_UNLOCK_STATE`, `MANAGE_CARRIER_OEM_UNLOCK_STATE` или `READ_OEM_UNLOCK_STATE`. Нельзя приписывать эти разрешения SkyFactory только из-за UID 1000.
+- Следовательно, SkyFactory — ценный Factory/privileged app для анализа, но пока нет доказательства, что он способен менять bootloader unlock state.
+
+### 13.5. Вывод и следующий приоритет
+
+Самая перспективная ветка теперь конкретна: SkyFactory (UID 1000) ↔ Factory HAL (root) ↔ `factory_svc` (root) ↔ `libfactory_api.so` / `mtktvfactory@1.0-imp.so`. Следующий статический этап требует самих APK/ELF/SELinux bytes, а не очередного просмотра уже известных интерфейсных заглушек.
+
+Нужные точные файлы, отсутствующие в опубликованных архивах:
+1. `/system/product/app/SkyFactory/SkyFactory.apk`;
+2. `/factory/bin/factory_svc`;
+3. `/vendor/lib/libfactory_api.so`;
+4. `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so`;
+5. `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so`;
+6. `/vendor/etc/init/factory_svc.rc` и `vendor.mediatek.tv.mtktvfactory@1.0-service.rc`;
+7. `/vendor/etc/selinux/vendor_sepolicy.cil`, `vendor_hwservice_contexts`, `vendor_file_contexts`;
+8. `/vendor/etc/vintf/manifest.xml`.
+
+Статус: обнаружена конкретная системная Factory-цепочка с root-процессами и системным Factory APK; уязвимость/путь повышения привилегий пока не доказаны. ROOT не получен, разделы устройства не изменялись.
